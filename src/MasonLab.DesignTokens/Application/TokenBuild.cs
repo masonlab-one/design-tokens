@@ -31,7 +31,7 @@ public sealed class TokenBuild
     public IReadOnlyList<GeneratedFile> Files { get; }
 
     /// <summary>The output format names a configuration can use.</summary>
-    public static IReadOnlyCollection<string> Formats => [.. BuildConfig.Formats.Keys];
+    public static IReadOnlyCollection<string> Formats { get; } = [.. BuildConfig.Formats.Keys];
 
     /// <summary>Every output format, token formats first, then UI-library themes.</summary>
     public static IReadOnlyList<OutputFormat> OutputFormats { get; } =
