@@ -5,6 +5,12 @@ _Step 1 of 9 in the [reading order](README.md#reading-order)._
 Start here. This page takes a project from install to generated themes that CI keeps in sync, and links each step to
 the page that explains it in depth. Read it top to bottom once; then use the flow pages as reference.
 
+## Requirements
+
+- The `design-tokens` tool: a native binary for Windows, macOS and Linux (x64 or arm64) that needs nothing else
+  installed, or a .NET tool for .NET 10 and 11.
+- To read tokens from .NET code: the `MasonLab.DesignTokens` package, .NET 10 or .NET 11.
+
 ## The journey
 
 ```mermaid
@@ -75,8 +81,7 @@ Exit 1 and a diff when someone edits an output by hand or forgets to rebuild. De
 
 ## Where to go next
 
-- How the pieces fit: [Architecture](architecture.md).
-- Shipping a change to the tool itself: [Release a version](flows/release.md).
+- Every public type in one place: [API reference](reference.md).
 
 ---
 

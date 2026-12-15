@@ -50,12 +50,9 @@ or with the container image:
 - Exclude generated files from formatters such as Prettier or `dotnet format`; a reformatted file is stale.
 - Line endings do not matter: files checked out with CRLF compare equal.
 
-This repository's own CI runs `check` against `samples/basic`, so a change to any renderer that alters the sample's
-outputs must update them in the same pull request.
-
 ---
 
 <!-- nav -->
 - Previous: [Theme a UI library](theme-ui-library.md)
 - [Documentation home](../README.md)
-- Next: [Architecture](../architecture.md)
+- Next: [Reference](../reference.md)
