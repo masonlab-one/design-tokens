@@ -7,6 +7,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 - Namespaces follow layer folders: `MasonLab.DesignTokens.Domain` (`TokenSet`, `TokenColor`, `ColorRamp`,
   `ColorContrast`, ...), `MasonLab.DesignTokens.Application` (`TokenBuild`, `OutputFormat`, `ThemeRole`,
@@ -38,3 +40,6 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 - Targets net10.0 and net11.0; the library is trim- and AOT-safe and has no package dependencies.
 - Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
   deterministic CI builds, package README and icon.
+
+[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/masonlab-one/design-tokens/releases/tag/v0.1.0
