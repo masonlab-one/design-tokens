@@ -31,9 +31,9 @@ by hand.
 | macOS, Linux (Homebrew) | `brew install masonlab-one/tap/design-tokens` |
 | Windows (winget) | `winget install MasonLab.DesignTokens` |
 | Windows (Scoop) | `scoop bucket add masonlab https://github.com/masonlab-one/scoop-bucket` then `scoop install design-tokens` |
-| Debian, Ubuntu, Mint (apt) | see [the package repository](https://masonlab-one.github.io/design-tokens/): add its key and source once, then `sudo apt install design-tokens` |
-| Fedora, RHEL, Rocky, Alma (dnf) | `sudo curl -fsSL -o /etc/yum.repos.d/design-tokens.repo https://masonlab-one.github.io/design-tokens/rpm/design-tokens.repo` then `sudo dnf install design-tokens` |
-| openSUSE (zypper) | `sudo zypper addrepo https://masonlab-one.github.io/design-tokens/rpm/design-tokens.repo` then `sudo zypper install design-tokens` |
+| Debian, Ubuntu, Mint (apt) | see [the package repository](https://docs.masonlab.one/design-tokens/): add its key and source once, then `sudo apt install design-tokens` |
+| Fedora, RHEL, Rocky, Alma (dnf) | `sudo curl -fsSL -o /etc/yum.repos.d/design-tokens.repo https://docs.masonlab.one/design-tokens/rpm/design-tokens.repo` then `sudo dnf install design-tokens` |
+| openSUSE (zypper) | `sudo zypper addrepo https://docs.masonlab.one/design-tokens/rpm/design-tokens.repo` then `sudo zypper install design-tokens` |
 | Arch Linux (AUR) | `yay -S design-tokens-bin` (or any AUR helper) |
 | Alpine | the `.apk` from [Releases](https://github.com/masonlab-one/design-tokens/releases), `apk add --allow-untrusted design-tokens_*.apk` |
 | Docker | `docker run --rm -v "$PWD:/work" ghcr.io/masonlab-one/design-tokens build` |

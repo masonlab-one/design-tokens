@@ -226,7 +226,7 @@ jobs:
 
   linux-repo:
     # Adds the .deb and .rpm packages to the signed apt and dnf repository on the gh-pages branch
-    # (https://masonlab-one.github.io/design-tokens). Skipped for prereleases and until the signing-key secrets exist:
+    # (https://docs.masonlab.one/design-tokens). Skipped for prereleases and until the signing-key secrets exist:
     # run packaging/linux-repo/create-signing-key.sh once, and serve GitHub Pages from the gh-pages branch.
     needs: [verify, linux]
     if: ${{ !contains(needs.verify.outputs.version, '-') }}
@@ -261,7 +261,7 @@ jobs:
           rm -f packages/*.apk
           bash packaging/linux-repo/publish.sh packages site
           git -C site add -A
-          git -C site -c user.name=MasonLab -c user.email=masonlab-one@users.noreply.github.com commit -qm "design-tokens ${{ needs.verify.outputs.version }}"
+          git -C site -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -qm "design-tokens ${{ needs.verify.outputs.version }}"
           git -C site push -q origin gh-pages
 
   aur:
@@ -300,14 +300,15 @@ jobs:
           cp channels/aur/PKGBUILD channels/aur/.SRCINFO aur/
           git -C aur add PKGBUILD .SRCINFO
           if ! git -C aur diff --cached --quiet; then
-            git -C aur -c user.name=MasonLab -c user.email=masonlab-one@users.noreply.github.com commit -qm "Update to $VERSION"
+            git -C aur -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -qm "Update to $VERSION"
             git -C aur push -q origin HEAD:master
           fi
 
   channels:
     # Publishes the formula and manifests from `assets` to the package managers. Skipped until the repository secret
-    # CHANNELS_TOKEN exists: a fine-grained token with contents write on masonlab-one/homebrew-tap and
-    # masonlab-one/scoop-bucket, and on the masonlab-one fork of microsoft/winget-pkgs (winget opens a PR from it).
+    # CHANNELS_TOKEN exists: a classic token with the public_repo scope (a fine-grained token cannot open the pull
+    # request on microsoft/winget-pkgs); it pushes to masonlab-one/homebrew-tap, masonlab-one/scoop-bucket and the
+    # masonlab-one fork of microsoft/winget-pkgs.
     # winget-releaser only updates a package winget already lists: the first version is submitted once by hand with the
     # winget manifests attached to the release.
     needs: [verify, assets]
@@ -330,7 +331,7 @@ jobs:
             curl -fsSL "$base/$asset" -o "$repo/$path"
             git -C "$repo" add -A
             if ! git -C "$repo" diff --cached --quiet; then
-              git -C "$repo" -c user.name=MasonLab -c user.email=masonlab-one@users.noreply.github.com commit -m "design-tokens $VERSION"
+              git -C "$repo" -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -m "design-tokens $VERSION"
               git -C "$repo" push
             fi
           done

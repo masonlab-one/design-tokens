@@ -7,6 +7,12 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
+### Changed
+- The apt and dnf/zypper repository is served from https://docs.masonlab.one/design-tokens.
+- Dependencies: SonarAnalyzer.CSharp 10.38, xunit.v3 4.0.4, xunit.runner.visualstudio 4.0.2.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added
@@ -41,5 +47,6 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 - Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
   deterministic CI builds, package README and icon.
 
-[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/masonlab-one/design-tokens/releases/tag/v0.1.0

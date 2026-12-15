@@ -10,7 +10,7 @@ packages=$(realpath "$1")
 site=$(realpath "$2")
 key="${SIGNING_KEY_ID:?SIGNING_KEY_ID is required}"
 keep="${KEEP_VERSIONS:-5}"
-url="${REPO_URL:-https://masonlab-one.github.io/design-tokens}"
+url="${REPO_URL:-https://docs.masonlab.one/design-tokens}"
 
 prune() { # prune <folder> <glob>: delete all but the newest $keep files matching the glob
   local files
