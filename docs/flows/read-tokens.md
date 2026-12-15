@@ -5,6 +5,67 @@ _Step 2 of 9 in the [reading order](../README.md#reading-order)._
 `TokenSet.Load(paths)` (or `TokenSet.Parse(json)`) turns DTCG 2025.10 documents into a list of resolved tokens. Reading
 happens in the steps below, so you can tell which rule a token file broke.
 
+## Example
+
+Reading a token file from code: aliases are resolved, ramps derived, and every value is typed.
+
+```csharp
+using MasonLab.DesignTokens.Domain;
+using MasonLab.DesignTokens.SharedKernel;
+
+const string json = """
+{
+  "color": {
+    "$type": "color",
+    "brand": { "$value": "#2563eb", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+    "button": { "$value": "{color.brand.600}", "$description": "Button fill." }
+  },
+  "radius": { "$type": "dimension", "md": { "$value": { "value": 6, "unit": "px" } } },
+  "font": { "$type": "fontFamily", "sans": { "$value": ["Inter", "system-ui", "sans-serif"] } }
+}
+""";
+
+TokenSet tokens;
+try
+{
+    tokens = TokenSet.Parse(json);           // or TokenSet.Load("tokens.json", "brand.json") to merge files in order
+}
+catch (DesignTokenException ex)
+{
+    Console.Error.WriteLine(ex.Message);     // names the file, the token path and the rule it broke
+    return 1;
+}
+
+Console.WriteLine($"{tokens.Count} tokens");
+
+var button = tokens["color.button"];
+Console.WriteLine($"{button.Path}: {button.GetColor().ToHex()} (alias of {button.AliasOf}) - {button.Description}");
+Console.WriteLine($"radius.md: {tokens["radius.md"].GetDimension()}");
+Console.WriteLine($"font.sans: {string.Join(", ", tokens["font.sans"].GetFontFamily())}");
+
+if (tokens.TryGet("color.brand.50", out var lightest))
+{
+    Console.WriteLine($"{lightest!.Path}: {lightest.GetColor().ToHex()} (derived: {lightest.IsDerived})");
+}
+
+foreach (var token in tokens.Where(t => t.Type == "color" && !t.IsDerived))
+{
+    Console.WriteLine($"{token.Path,-14} {token.GetColor().ToHex()}");
+}
+
+return 0;
+```
+
+```text
+15 tokens
+color.button: #1f54c8 (alias of color.brand.600) - Button fill.
+radius.md: 6px
+font.sans: Inter, system-ui, sans-serif
+color.brand.50: #f4f7fe (derived: True)
+color.brand    #2563eb
+color.button   #1f54c8
+```
+
 ## Flow
 
 ```mermaid
