@@ -91,8 +91,8 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { rid: osx-x64, os: macos-15-intel }
-          - { rid: osx-arm64, os: macos-15 }
+          - { rid: osx-x64, os: macos-26-intel }
+          - { rid: osx-arm64, os: macos-26 }
     uses: ./.github/workflows/build-binary.yml
     with:
       rid: ${{ matrix.rid }}
