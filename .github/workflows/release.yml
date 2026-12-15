@@ -1,0 +1,345 @@
+name: release
+# Runs when a version tag (v0.1.0, v1.2.3-rc.1) is pushed on main:
+# - nuget:    the library and the `dotnet tool` to nuget.org (Trusted Publishing: no stored API key).
+# - binaries: native AOT builds of `design-tokens` for Windows, macOS and Linux (glibc and musl), x64 and arm64.
+# - linux:    .deb, .rpm and .apk packages of those binaries.
+# - image:    ghcr.io/masonlab-one/design-tokens (linux/amd64 and linux/arm64).
+# - assets:   archives, packages, SHA256SUMS, the Homebrew formula, Scoop manifest, winget manifests and the AUR
+#             PKGBUILD on the GitHub release.
+# - linux-repo, aur, channels: the signed apt/dnf repository, the AUR package and Homebrew/Scoop/winget, each once its
+#             secret exists.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Tag must be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Test
+        run: dotnet test -c Release
+
+  nuget:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Pack
+        run: |
+          dotnet pack src/MasonLab.DesignTokens -c Release -o artifacts -p:Version="${{ needs.verify.outputs.version }}"
+          dotnet pack src/MasonLab.DesignTokens.Tool -c Release -o artifacts -p:Version="${{ needs.verify.outputs.version }}"
+      - name: NuGet login (OIDC to temporary API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push to nuget.org
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  binaries:
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # glibc builds run on the oldest supported Ubuntu so the binary loads on glibc 2.35 and later.
+          - { rid: linux-x64, os: ubuntu-22.04 }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm }
+          # musl (Alpine) builds run in Microsoft's AOT-ready Alpine SDK image via docker run, not as a job container,
+          # because JavaScript actions such as checkout cannot run inside Alpine on arm64.
+          - { rid: linux-musl-x64, os: ubuntu-24.04, image: 'mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot' }
+          - { rid: linux-musl-arm64, os: ubuntu-24.04-arm, image: 'mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot' }
+          - { rid: osx-x64, os: macos-15-intel }
+          - { rid: osx-arm64, os: macos-15 }
+          - { rid: win-x64, os: windows-2025 }
+          - { rid: win-arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.image == ''
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Publish native AOT and smoke-test it
+        run: |
+          cat > build.sh <<'SCRIPT'
+          set -eu
+          dotnet publish src/MasonLab.DesignTokens.Tool -c Release -f net10.0 -r "$RID" \
+            -p:PublishAot=true -p:Version="$VERSION" -p:IncludeSourceRevisionInInformationalVersion=false -o publish
+          exe=publish/MasonLab.DesignTokens.Tool; [ -f "$exe.exe" ] && exe="$exe.exe"
+          "$exe" --version | grep -qx "$VERSION"
+          "$exe" check --config samples/basic/design-tokens.json
+          SCRIPT
+          if [ -n "${{ matrix.image }}" ]; then
+            docker run --rm -v "$PWD:/src" -w /src -e RID="${{ matrix.rid }}" -e VERSION="$VERSION" \
+              "${{ matrix.image }}" sh -c 'sh build.sh && chown -R '"$(id -u):$(id -g)"' publish'
+          else
+            RID="${{ matrix.rid }}" sh build.sh
+          fi
+      - name: Archive
+        run: |
+          name="design-tokens-$VERSION-${{ matrix.rid }}"
+          mkdir -p stage dist
+          if [ -f publish/MasonLab.DesignTokens.Tool.exe ]; then
+            cp publish/MasonLab.DesignTokens.Tool.exe stage/design-tokens.exe
+          else
+            cp publish/MasonLab.DesignTokens.Tool stage/design-tokens
+          fi
+          cp LICENSE-MIT LICENSE-APACHE NOTICE README.md stage/
+          case "${{ matrix.rid }}" in
+            win-*) (cd stage && pwsh -NoProfile -Command "Compress-Archive -Path * -DestinationPath ../dist/$name.zip") ;;
+            *) tar -czf "dist/$name.tar.gz" -C stage . ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ matrix.rid }}
+          path: dist/*
+
+  linux:
+    needs: [verify, binaries]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Build .deb, .rpm and .apk with nfpm
+        run: |
+          mkdir -p packages
+          for pair in linux-x64:amd64:deb linux-x64:amd64:rpm linux-arm64:arm64:deb linux-arm64:arm64:rpm linux-musl-x64:amd64:apk linux-musl-arm64:arm64:apk; do
+            IFS=: read -r rid arch packager <<< "$pair"
+            rm -rf package-root && mkdir package-root
+            tar -xzf "dist/design-tokens-$VERSION-$rid.tar.gz" -C package-root ./design-tokens
+            docker run --rm -v "$PWD:/src" -w /src -e NFPM_ARCH="$arch" -e VERSION="$VERSION" \
+              goreleaser/nfpm:v2.49.2 package --config packaging/nfpm.yaml --packager "$packager" --target packages/
+          done
+          ls -l packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: packages/*
+
+  image:
+    needs: [verify, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-linux-musl-*
+          path: archives
+          merge-multiple: true
+      - name: Unpack the musl binaries by Docker architecture
+        run: |
+          for pair in x64:amd64 arm64:arm64; do
+            IFS=: read -r rid arch <<< "$pair"
+            mkdir -p "dist/linux-musl-$arch"
+            tar -xzf "archives/design-tokens-$VERSION-linux-musl-$rid.tar.gz" -C "dist/linux-musl-$arch" ./design-tokens
+          done
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packaging/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/masonlab-one/design-tokens:${{ env.VERSION }}
+            ${{ !contains(env.VERSION, '-') && 'ghcr.io/masonlab-one/design-tokens:latest' || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/masonlab-one/design-tokens
+            org.opencontainers.image.licenses=MIT OR Apache-2.0
+            org.opencontainers.image.version=${{ env.VERSION }}
+
+  assets:
+    needs: [verify, binaries, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Channel manifests and checksums
+        run: |
+          python3 packaging/render-channels.py "$VERSION" dist channels
+          (cd channels/winget && tar -czf "../../dist/winget-manifests-$VERSION.tar.gz" .)
+          cp channels/design-tokens.rb channels/design-tokens.json dist/
+          cp channels/aur/PKGBUILD dist/PKGBUILD
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: Attach to the GitHub release (created from the tag if it does not exist yet)
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          prerelease: ${{ contains(env.VERSION, '-') }}
+          fail_on_unmatched_files: true
+
+  linux-repo:
+    # Adds the .deb and .rpm packages to the signed apt and dnf repository on the gh-pages branch
+    # (https://masonlab-one.github.io/design-tokens). Skipped for prereleases and until the signing-key secrets exist:
+    # run packaging/linux-repo/create-signing-key.sh once, and serve GitHub Pages from the gh-pages branch.
+    needs: [verify, linux]
+    if: ${{ !contains(needs.verify.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: linux-repo
+    env:
+      SIGNING_KEY: ${{ secrets.LINUX_REPO_SIGNING_KEY }}
+      SIGNING_KEY_ID: ${{ secrets.LINUX_REPO_SIGNING_KEY_ID }}
+    steps:
+      - if: env.SIGNING_KEY == ''
+        run: echo "::notice::LINUX_REPO_SIGNING_KEY is not set; the apt/dnf repository was not updated."
+      - if: env.SIGNING_KEY != ''
+        uses: actions/checkout@v7
+      - if: env.SIGNING_KEY != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: packages
+      - if: env.SIGNING_KEY != ''
+        name: Update the repository on gh-pages
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev apt-utils createrepo-c rpm gnupg > /dev/null
+          echo "$SIGNING_KEY" | gpg --batch --import
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+          else
+            git init -q -b gh-pages site
+            git -C site remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+          rm -f packages/*.apk
+          bash packaging/linux-repo/publish.sh packages site
+          git -C site add -A
+          git -C site -c user.name=MasonLab -c user.email=masonlab-one@users.noreply.github.com commit -qm "design-tokens ${{ needs.verify.outputs.version }}"
+          git -C site push -q origin gh-pages
+
+  aur:
+    # Publishes design-tokens-bin to the Arch User Repository. Skipped for prereleases and until the AUR_SSH_PRIVATE_KEY
+    # secret exists: the private half of an SSH key registered on an aur.archlinux.org account. The first push creates
+    # the package.
+    needs: [verify, assets]
+    if: ${{ !contains(needs.verify.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+    steps:
+      - if: env.AUR_KEY == ''
+        run: echo "::notice::AUR_SSH_PRIVATE_KEY is not set; the AUR package was not updated."
+      - if: env.AUR_KEY != ''
+        uses: actions/checkout@v7
+      - if: env.AUR_KEY != ''
+        name: Render PKGBUILD and .SRCINFO from the release assets
+        run: |
+          mkdir -p dist
+          gh release download "v$VERSION" --dir dist --pattern 'design-tokens-*'
+          python3 packaging/render-channels.py "$VERSION" dist channels
+          docker run --rm -v "$PWD/channels/aur:/pkg" archlinux:base-devel bash -c \
+            'useradd -m b && cp /pkg/PKGBUILD /home/b/ && cd /home/b && su b -c "makepkg --printsrcinfo" > /pkg/.SRCINFO'
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: env.AUR_KEY != ''
+        name: Push to aur.archlinux.org
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          echo "$AUR_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/design-tokens-bin.git aur
+          cp channels/aur/PKGBUILD channels/aur/.SRCINFO aur/
+          git -C aur add PKGBUILD .SRCINFO
+          if ! git -C aur diff --cached --quiet; then
+            git -C aur -c user.name=MasonLab -c user.email=masonlab-one@users.noreply.github.com commit -qm "Update to $VERSION"
+            git -C aur push -q origin HEAD:master
+          fi
+
+  channels:
+    # Publishes the formula and manifests from `assets` to the package managers. Skipped until the repository secret
+    # CHANNELS_TOKEN exists: a fine-grained token with contents write on masonlab-one/homebrew-tap and
+    # masonlab-one/scoop-bucket, and on the masonlab-one fork of microsoft/winget-pkgs (winget opens a PR from it).
+    # winget-releaser only updates a package winget already lists: the first version is submitted once by hand with the
+    # winget manifests attached to the release.
+    needs: [verify, assets]
+    if: ${{ !contains(needs.verify.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      CHANNELS_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
+    steps:
+      - if: env.CHANNELS_TOKEN == ''
+        run: echo "::notice::CHANNELS_TOKEN is not set; Homebrew, Scoop and winget were not updated."
+      - if: env.CHANNELS_TOKEN != ''
+        name: Homebrew tap and Scoop bucket
+        run: |
+          base="https://github.com/masonlab-one/design-tokens/releases/download/v$VERSION"
+          for pair in homebrew-tap:Formula/design-tokens.rb:design-tokens.rb scoop-bucket:bucket/design-tokens.json:design-tokens.json; do
+            IFS=: read -r repo path asset <<< "$pair"
+            git clone --depth 1 "https://x-access-token:$CHANNELS_TOKEN@github.com/masonlab-one/$repo.git" "$repo"
+            mkdir -p "$repo/$(dirname "$path")"
+            curl -fsSL "$base/$asset" -o "$repo/$path"
+            git -C "$repo" add -A
+            if ! git -C "$repo" diff --cached --quiet; then
+              git -C "$repo" -c user.name=MasonLab -c user.email=masonlab-one@users.noreply.github.com commit -m "design-tokens $VERSION"
+              git -C "$repo" push
+            fi
+          done
+      - if: env.CHANNELS_TOKEN != ''
+        name: winget (opens a pull request on microsoft/winget-pkgs)
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: MasonLab.DesignTokens
+          version: ${{ env.VERSION }}
+          installers-regex: '-win-(x64|arm64)\.zip$'
+          fork-user: masonlab-one
+          token: ${{ secrets.CHANNELS_TOKEN }}

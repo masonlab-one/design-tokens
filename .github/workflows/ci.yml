@@ -1,0 +1,38 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - run: dotnet test -c Release
+      - run: dotnet format --verify-no-changes
+      - name: Sample outputs match their tokens (the drift gate, dogfooded)
+        run: dotnet run --project src/MasonLab.DesignTokens.Tool -c Release -f net10.0 -- check --config samples/basic/design-tokens.json
+      - run: dotnet pack src/MasonLab.DesignTokens -c Release -o artifacts
+      - run: dotnet pack src/MasonLab.DesignTokens.Tool -c Release -o artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/*nupkg
+  aot:
+    # Optional check: the native binary the release ships still builds without trim/AOT warnings and runs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - run: dotnet publish src/MasonLab.DesignTokens.Tool -c Release -f net10.0 -r linux-x64 -p:PublishAot=true -o publish
+      - run: publish/MasonLab.DesignTokens.Tool check --config samples/basic/design-tokens.json
+      - run: publish/MasonLab.DesignTokens.Tool generate samples/basic/tokens.json -f bootstrap shadcn daisyui material3 mui antd chakra primeuix vuetify fluent-react fluent-blazor mudblazor tailwind3 xaml -o /tmp/all

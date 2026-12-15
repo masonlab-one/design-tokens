@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MasonLab.DesignTokens/MasonLab.DesignTokens.csproj" />
+    <Project Path="src/MasonLab.DesignTokens.Tool/MasonLab.DesignTokens.Tool.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MasonLab.DesignTokens.Tests/MasonLab.DesignTokens.Tests.csproj" />
+  </Folder>
+</Solution>

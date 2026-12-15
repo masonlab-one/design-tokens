@@ -1,0 +1,167 @@
+#nullable enable
+MasonLab.DesignTokens.Application.GeneratedFile
+MasonLab.DesignTokens.Application.GeneratedFile.Content.get -> string!
+MasonLab.DesignTokens.Application.GeneratedFile.Differences(int limit = 16) -> System.Collections.Generic.IReadOnlyList<string!>!
+MasonLab.DesignTokens.Application.GeneratedFile.FullPath.get -> string!
+MasonLab.DesignTokens.Application.GeneratedFile.IsCurrent() -> bool
+MasonLab.DesignTokens.Application.GeneratedFile.Path.get -> string!
+MasonLab.DesignTokens.Application.OutputFormat
+MasonLab.DesignTokens.Application.OutputFormat.<Clone>$() -> MasonLab.DesignTokens.Application.OutputFormat!
+MasonLab.DesignTokens.Application.OutputFormat.Deconstruct(out string! Name, out bool IsTheme, out string! Description, out string! DefaultFileName) -> void
+MasonLab.DesignTokens.Application.OutputFormat.DefaultFileName.get -> string!
+MasonLab.DesignTokens.Application.OutputFormat.DefaultFileName.init -> void
+MasonLab.DesignTokens.Application.OutputFormat.Description.get -> string!
+MasonLab.DesignTokens.Application.OutputFormat.Description.init -> void
+MasonLab.DesignTokens.Application.OutputFormat.Equals(MasonLab.DesignTokens.Application.OutputFormat? other) -> bool
+MasonLab.DesignTokens.Application.OutputFormat.IsTheme.get -> bool
+MasonLab.DesignTokens.Application.OutputFormat.IsTheme.init -> void
+MasonLab.DesignTokens.Application.OutputFormat.Name.get -> string!
+MasonLab.DesignTokens.Application.OutputFormat.Name.init -> void
+MasonLab.DesignTokens.Application.OutputFormat.OutputFormat(string! Name, bool IsTheme, string! Description, string! DefaultFileName) -> void
+MasonLab.DesignTokens.Application.ThemeRole
+MasonLab.DesignTokens.Application.ThemeRole.<Clone>$() -> MasonLab.DesignTokens.Application.ThemeRole!
+MasonLab.DesignTokens.Application.ThemeRole.Deconstruct(out string! Name, out string! Type, out string! Description, out System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+MasonLab.DesignTokens.Application.ThemeRole.Description.get -> string!
+MasonLab.DesignTokens.Application.ThemeRole.Description.init -> void
+MasonLab.DesignTokens.Application.ThemeRole.Equals(MasonLab.DesignTokens.Application.ThemeRole? other) -> bool
+MasonLab.DesignTokens.Application.ThemeRole.Name.get -> string!
+MasonLab.DesignTokens.Application.ThemeRole.Name.init -> void
+MasonLab.DesignTokens.Application.ThemeRole.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MasonLab.DesignTokens.Application.ThemeRole.Paths.init -> void
+MasonLab.DesignTokens.Application.ThemeRole.ThemeRole(string! Name, string! Type, string! Description, System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+MasonLab.DesignTokens.Application.ThemeRole.Type.get -> string!
+MasonLab.DesignTokens.Application.ThemeRole.Type.init -> void
+MasonLab.DesignTokens.Application.TokenBuild
+MasonLab.DesignTokens.Application.TokenBuild.ConfigPath.get -> string!
+MasonLab.DesignTokens.Application.TokenBuild.Configuration.get -> string!
+MasonLab.DesignTokens.Application.TokenBuild.Files.get -> System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Application.GeneratedFile!>!
+MasonLab.DesignTokens.Application.TokenBuild.FindStale() -> System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Application.GeneratedFile!>!
+MasonLab.DesignTokens.Application.TokenBuild.Tokens.get -> MasonLab.DesignTokens.Domain.TokenSet!
+MasonLab.DesignTokens.Application.TokenBuild.Write() -> System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Application.GeneratedFile!>!
+MasonLab.DesignTokens.Domain.ColorContrast
+MasonLab.DesignTokens.Domain.ColorRamp
+MasonLab.DesignTokens.Domain.DesignToken
+MasonLab.DesignTokens.Domain.DesignToken.AliasOf.get -> string?
+MasonLab.DesignTokens.Domain.DesignToken.Deprecated.get -> string?
+MasonLab.DesignTokens.Domain.DesignToken.Description.get -> string?
+MasonLab.DesignTokens.Domain.DesignToken.Extensions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
+MasonLab.DesignTokens.Domain.DesignToken.GetColor() -> MasonLab.DesignTokens.Domain.TokenColor
+MasonLab.DesignTokens.Domain.DesignToken.GetCubicBezier() -> System.Collections.Generic.IReadOnlyList<double>!
+MasonLab.DesignTokens.Domain.DesignToken.GetDimension() -> MasonLab.DesignTokens.Domain.TokenMeasure
+MasonLab.DesignTokens.Domain.DesignToken.GetDuration() -> MasonLab.DesignTokens.Domain.TokenMeasure
+MasonLab.DesignTokens.Domain.DesignToken.GetFontFamily() -> System.Collections.Generic.IReadOnlyList<string!>!
+MasonLab.DesignTokens.Domain.DesignToken.GetFontWeight() -> double
+MasonLab.DesignTokens.Domain.DesignToken.GetNumber() -> double
+MasonLab.DesignTokens.Domain.DesignToken.IsDerived.get -> bool
+MasonLab.DesignTokens.Domain.DesignToken.IsRoot.get -> bool
+MasonLab.DesignTokens.Domain.DesignToken.NameSegments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MasonLab.DesignTokens.Domain.DesignToken.Path.get -> string!
+MasonLab.DesignTokens.Domain.DesignToken.Type.get -> string!
+MasonLab.DesignTokens.Domain.DesignToken.Value.get -> System.Text.Json.JsonElement
+MasonLab.DesignTokens.Domain.RampShade
+MasonLab.DesignTokens.Domain.RampShade.Color.get -> MasonLab.DesignTokens.Domain.TokenColor
+MasonLab.DesignTokens.Domain.RampShade.Color.init -> void
+MasonLab.DesignTokens.Domain.RampShade.Deconstruct(out int Step, out MasonLab.DesignTokens.Domain.TokenColor Color) -> void
+MasonLab.DesignTokens.Domain.RampShade.Equals(MasonLab.DesignTokens.Domain.RampShade other) -> bool
+MasonLab.DesignTokens.Domain.RampShade.RampShade() -> void
+MasonLab.DesignTokens.Domain.RampShade.RampShade(int Step, MasonLab.DesignTokens.Domain.TokenColor Color) -> void
+MasonLab.DesignTokens.Domain.RampShade.Step.get -> int
+MasonLab.DesignTokens.Domain.RampShade.Step.init -> void
+MasonLab.DesignTokens.Domain.TokenColor
+MasonLab.DesignTokens.Domain.TokenColor.Alpha.get -> double
+MasonLab.DesignTokens.Domain.TokenColor.Alpha.init -> void
+MasonLab.DesignTokens.Domain.TokenColor.B.get -> byte
+MasonLab.DesignTokens.Domain.TokenColor.B.init -> void
+MasonLab.DesignTokens.Domain.TokenColor.Deconstruct(out byte R, out byte G, out byte B, out double Alpha) -> void
+MasonLab.DesignTokens.Domain.TokenColor.Equals(MasonLab.DesignTokens.Domain.TokenColor other) -> bool
+MasonLab.DesignTokens.Domain.TokenColor.G.get -> byte
+MasonLab.DesignTokens.Domain.TokenColor.G.init -> void
+MasonLab.DesignTokens.Domain.TokenColor.IsOpaque.get -> bool
+MasonLab.DesignTokens.Domain.TokenColor.R.get -> byte
+MasonLab.DesignTokens.Domain.TokenColor.R.init -> void
+MasonLab.DesignTokens.Domain.TokenColor.ToHex() -> string!
+MasonLab.DesignTokens.Domain.TokenColor.TokenColor() -> void
+MasonLab.DesignTokens.Domain.TokenColor.TokenColor(byte R, byte G, byte B, double Alpha = 1) -> void
+MasonLab.DesignTokens.Domain.TokenColor.WithoutAlpha() -> MasonLab.DesignTokens.Domain.TokenColor
+MasonLab.DesignTokens.Domain.TokenMeasure
+MasonLab.DesignTokens.Domain.TokenMeasure.Deconstruct(out double Value, out string! Unit) -> void
+MasonLab.DesignTokens.Domain.TokenMeasure.Equals(MasonLab.DesignTokens.Domain.TokenMeasure other) -> bool
+MasonLab.DesignTokens.Domain.TokenMeasure.Milliseconds.get -> double
+MasonLab.DesignTokens.Domain.TokenMeasure.TokenMeasure() -> void
+MasonLab.DesignTokens.Domain.TokenMeasure.TokenMeasure(double Value, string! Unit) -> void
+MasonLab.DesignTokens.Domain.TokenMeasure.Unit.get -> string!
+MasonLab.DesignTokens.Domain.TokenMeasure.Unit.init -> void
+MasonLab.DesignTokens.Domain.TokenMeasure.Value.get -> double
+MasonLab.DesignTokens.Domain.TokenMeasure.Value.init -> void
+MasonLab.DesignTokens.Domain.TokenSet
+MasonLab.DesignTokens.Domain.TokenSet.Count.get -> int
+MasonLab.DesignTokens.Domain.TokenSet.GetEnumerator() -> System.Collections.Generic.IEnumerator<MasonLab.DesignTokens.Domain.DesignToken!>!
+MasonLab.DesignTokens.Domain.TokenSet.TryGet(string! path, out MasonLab.DesignTokens.Domain.DesignToken? token) -> bool
+MasonLab.DesignTokens.Domain.TokenSet.this[int index].get -> MasonLab.DesignTokens.Domain.DesignToken!
+MasonLab.DesignTokens.Domain.TokenSet.this[string! path].get -> MasonLab.DesignTokens.Domain.DesignToken!
+MasonLab.DesignTokens.Domain.TokenTypes
+MasonLab.DesignTokens.SharedKernel.DesignTokenException
+MasonLab.DesignTokens.SharedKernel.DesignTokenException.DesignTokenException() -> void
+MasonLab.DesignTokens.SharedKernel.DesignTokenException.DesignTokenException(string! message) -> void
+MasonLab.DesignTokens.SharedKernel.DesignTokenException.DesignTokenException(string! message, System.Exception! innerException) -> void
+const MasonLab.DesignTokens.Application.TokenBuild.DefaultConfigFile = "design-tokens.json" -> string!
+const MasonLab.DesignTokens.Domain.ColorContrast.GraphicsAA = 3 -> double
+const MasonLab.DesignTokens.Domain.ColorContrast.TextAA = 4.5 -> double
+const MasonLab.DesignTokens.Domain.ColorContrast.TextAAA = 7 -> double
+const MasonLab.DesignTokens.Domain.TokenSet.ExtensionKey = "one.masonlab.tokens" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Border = "border" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Color = "color" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.CubicBezier = "cubicBezier" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Dimension = "dimension" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Duration = "duration" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.FontFamily = "fontFamily" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.FontWeight = "fontWeight" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Gradient = "gradient" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Number = "number" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Shadow = "shadow" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.StrokeStyle = "strokeStyle" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Transition = "transition" -> string!
+const MasonLab.DesignTokens.Domain.TokenTypes.Typography = "typography" -> string!
+override MasonLab.DesignTokens.Application.OutputFormat.Equals(object? obj) -> bool
+override MasonLab.DesignTokens.Application.OutputFormat.GetHashCode() -> int
+override MasonLab.DesignTokens.Application.OutputFormat.ToString() -> string!
+override MasonLab.DesignTokens.Application.ThemeRole.Equals(object? obj) -> bool
+override MasonLab.DesignTokens.Application.ThemeRole.GetHashCode() -> int
+override MasonLab.DesignTokens.Application.ThemeRole.ToString() -> string!
+override MasonLab.DesignTokens.Domain.DesignToken.ToString() -> string!
+override MasonLab.DesignTokens.Domain.RampShade.GetHashCode() -> int
+override MasonLab.DesignTokens.Domain.TokenColor.GetHashCode() -> int
+override MasonLab.DesignTokens.Domain.TokenColor.ToString() -> string!
+override MasonLab.DesignTokens.Domain.TokenMeasure.GetHashCode() -> int
+override MasonLab.DesignTokens.Domain.TokenMeasure.ToString() -> string!
+static MasonLab.DesignTokens.Application.OutputFormat.operator !=(MasonLab.DesignTokens.Application.OutputFormat? left, MasonLab.DesignTokens.Application.OutputFormat? right) -> bool
+static MasonLab.DesignTokens.Application.OutputFormat.operator ==(MasonLab.DesignTokens.Application.OutputFormat? left, MasonLab.DesignTokens.Application.OutputFormat? right) -> bool
+static MasonLab.DesignTokens.Application.ThemeRole.operator !=(MasonLab.DesignTokens.Application.ThemeRole? left, MasonLab.DesignTokens.Application.ThemeRole? right) -> bool
+static MasonLab.DesignTokens.Application.ThemeRole.operator ==(MasonLab.DesignTokens.Application.ThemeRole? left, MasonLab.DesignTokens.Application.ThemeRole? right) -> bool
+static MasonLab.DesignTokens.Application.TokenBuild.Formats.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static MasonLab.DesignTokens.Application.TokenBuild.Generate(System.Collections.Generic.IReadOnlyList<string!>! tokenFiles, System.Collections.Generic.IReadOnlyCollection<string!>! formats, string! outputFolder, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? roles = null) -> MasonLab.DesignTokens.Application.TokenBuild!
+static MasonLab.DesignTokens.Application.TokenBuild.Load(string! configPath) -> MasonLab.DesignTokens.Application.TokenBuild!
+static MasonLab.DesignTokens.Application.TokenBuild.OutputFormats.get -> System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Application.OutputFormat!>!
+static MasonLab.DesignTokens.Application.TokenBuild.ThemeRoles.get -> System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Application.ThemeRole!>!
+static MasonLab.DesignTokens.Domain.ColorContrast.Ratio(MasonLab.DesignTokens.Domain.TokenColor first, MasonLab.DesignTokens.Domain.TokenColor second) -> double
+static MasonLab.DesignTokens.Domain.ColorContrast.RelativeLuminance(MasonLab.DesignTokens.Domain.TokenColor color) -> double
+static MasonLab.DesignTokens.Domain.ColorRamp.FindContrasting(System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Domain.RampShade>! ramp, int startStep, MasonLab.DesignTokens.Domain.TokenColor against, double minContrast) -> MasonLab.DesignTokens.Domain.RampShade?
+static MasonLab.DesignTokens.Domain.ColorRamp.Generate(MasonLab.DesignTokens.Domain.TokenColor color) -> System.Collections.Generic.IReadOnlyList<MasonLab.DesignTokens.Domain.RampShade>!
+static MasonLab.DesignTokens.Domain.ColorRamp.Steps.get -> System.Collections.Generic.IReadOnlyList<int>!
+static MasonLab.DesignTokens.Domain.RampShade.operator !=(MasonLab.DesignTokens.Domain.RampShade left, MasonLab.DesignTokens.Domain.RampShade right) -> bool
+static MasonLab.DesignTokens.Domain.RampShade.operator ==(MasonLab.DesignTokens.Domain.RampShade left, MasonLab.DesignTokens.Domain.RampShade right) -> bool
+static MasonLab.DesignTokens.Domain.TokenColor.ParseHex(string! hex) -> MasonLab.DesignTokens.Domain.TokenColor
+static MasonLab.DesignTokens.Domain.TokenColor.TryParseHex(string? hex, out MasonLab.DesignTokens.Domain.TokenColor color) -> bool
+static MasonLab.DesignTokens.Domain.TokenColor.operator !=(MasonLab.DesignTokens.Domain.TokenColor left, MasonLab.DesignTokens.Domain.TokenColor right) -> bool
+static MasonLab.DesignTokens.Domain.TokenColor.operator ==(MasonLab.DesignTokens.Domain.TokenColor left, MasonLab.DesignTokens.Domain.TokenColor right) -> bool
+static MasonLab.DesignTokens.Domain.TokenMeasure.operator !=(MasonLab.DesignTokens.Domain.TokenMeasure left, MasonLab.DesignTokens.Domain.TokenMeasure right) -> bool
+static MasonLab.DesignTokens.Domain.TokenMeasure.operator ==(MasonLab.DesignTokens.Domain.TokenMeasure left, MasonLab.DesignTokens.Domain.TokenMeasure right) -> bool
+static MasonLab.DesignTokens.Domain.TokenSet.Load(params string![]! paths) -> MasonLab.DesignTokens.Domain.TokenSet!
+static MasonLab.DesignTokens.Domain.TokenSet.Parse(System.Collections.Generic.IEnumerable<string!>! documents) -> MasonLab.DesignTokens.Domain.TokenSet!
+static MasonLab.DesignTokens.Domain.TokenSet.Parse(string! json) -> MasonLab.DesignTokens.Domain.TokenSet!
+static MasonLab.DesignTokens.Domain.TokenTypes.All.get -> System.Collections.Generic.IReadOnlySet<string!>!
+static MasonLab.DesignTokens.Domain.TokenTypes.IsComposite(string! type) -> bool
+~override MasonLab.DesignTokens.Domain.RampShade.Equals(object obj) -> bool
+~override MasonLab.DesignTokens.Domain.RampShade.ToString() -> string
+~override MasonLab.DesignTokens.Domain.TokenColor.Equals(object obj) -> bool
+~override MasonLab.DesignTokens.Domain.TokenMeasure.Equals(object obj) -> bool

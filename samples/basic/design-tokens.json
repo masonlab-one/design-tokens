@@ -1,0 +1,19 @@
+{
+  "tokens": "tokens.json",
+  "outputs": [
+    {
+      "format": "css",
+      "path": "out/tokens.css",
+      "useVariables": true,
+      "blocks": [
+        { "selector": ":root", "exclude": "dark" },
+        { "selector": ".dark", "include": "dark", "strip": "dark" }
+      ]
+    },
+    { "format": "tailwind", "path": "out/tailwind.theme.css", "include": ["color", "radius", "font", "fontWeight"] },
+    { "format": "csharp", "path": "out/DesignTokens.cs", "namespace": "MyApp.Theme", "exclude": "dark" },
+    { "format": "typescript", "path": "out/tokens.ts" },
+    { "format": "bootstrap", "path": "out/_bootstrap-theme.scss" },
+    { "format": "mui", "path": "out/mui-theme.ts" }
+  ]
+}

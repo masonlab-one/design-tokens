@@ -1,0 +1,23 @@
+# Linux packages (.deb, .rpm, .apk) around the native binary; built by release.yml with nfpm.
+# NFPM_ARCH (amd64/arm64) and VERSION come from the workflow, which puts the binary in package-root/.
+name: design-tokens
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+maintainer: MasonLab <masonlab-one@users.noreply.github.com>
+description: Generate CSS, Tailwind, Bootstrap, MUI, Chakra, PrimeNG, Fluent, MudBlazor and other themes and code from W3C design tokens.
+vendor: MasonLab
+homepage: https://github.com/masonlab-one/design-tokens
+license: MIT OR Apache-2.0
+contents:
+  - src: ./package-root/design-tokens
+    dst: /usr/bin/design-tokens
+    file_info:
+      mode: 0755
+  - src: ./LICENSE-MIT
+    dst: /usr/share/doc/design-tokens/LICENSE-MIT
+  - src: ./LICENSE-APACHE
+    dst: /usr/share/doc/design-tokens/LICENSE-APACHE
+  - src: ./NOTICE
+    dst: /usr/share/doc/design-tokens/NOTICE

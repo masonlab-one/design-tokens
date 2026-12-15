@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). From 1.0.0 on, a breaking change to the public API (tracked
+in `PublicAPI.*.txt`) or to generated output needs a new major version.
+
+## [Unreleased]
+
+### Added
+- Namespaces follow layer folders: `MasonLab.DesignTokens.Domain` (`TokenSet`, `TokenColor`, `ColorRamp`,
+  `ColorContrast`, ...), `MasonLab.DesignTokens.Application` (`TokenBuild`, `OutputFormat`, `ThemeRole`,
+  `GeneratedFile`) and `MasonLab.DesignTokens.SharedKernel` (`DesignTokenException`). One type per file, checked in CI.
+- `TokenSet`: reads DTCG 2025.10 token files: group `$type` inheritance, `{alias}` and `$ref` JSON pointer references
+  (also inside composite values), `$root` tokens, group `$extends`, `$deprecated`, and several files layered in order.
+  Accepts the 2025.10 object values (colors with `colorSpace`/`components`, dimensions and durations as
+  `{ value, unit }`) and the older string forms (`"#2563eb"`, `"4px"`, `"0.2s"`).
+- Color ramps: `"$extensions": { "one.masonlab.tokens": { "ramp": true } }` on a color derives `.50` to `.950`, matching
+  PrimeUIX `palette()` shade for shade.
+- Contrast rules: `minContrast` and `against` move an alias of a ramp step along its ramp until it reaches the ratio,
+  or fail the build for any other color below it.
+- `ColorRamp`, `ColorContrast` and `TokenColor` for use from code.
+- `TokenBuild` and the `design-tokens` .NET tool (`build`, `check`, `init`, `ramp`, `contrast`) with outputs: css
+  (several selector blocks, prefix, `var()` for aliases), tailwind (v4 `@theme`), scss, csharp, typescript, dart,
+  android, ios-colorset and resolved json. Include, exclude and strip filters per output.
+- UI-library theme formats built from roles (primary, danger, surface, text, radius, fontFamily, ...) found by name or
+  mapped with `roles`, light and dark: bootstrap, shadcn, daisyui, material3, mui, antd, chakra, primeuix, vuetify,
+  fluent-react, fluent-blazor and mudblazor. Token formats tailwind3 and xaml (MAUI, WPF, WinUI, Avalonia).
+- `design-tokens generate` writes formats chosen with `--format` (several, repeated or comma-separated) or from an
+  interactive checklist, without a configuration file; `--save-config` writes the equivalent `design-tokens.json`.
+  `design-tokens formats` lists formats and roles. `TokenBuild.Generate`, `OutputFormats` and `ThemeRoles` from code.
+- The command line is built on System.CommandLine through MasonLab.CommandLine (fluent commands, comma lists, `role=path` pairs, unknown formats refused before anything runs, fixed exit codes); the picker uses Spectre.Console.
+- Native AOT binaries for Windows, macOS and Linux (glibc and musl; x64 and arm64), .deb/.rpm/.apk packages, a
+  container image on ghcr.io, and Homebrew, Scoop and winget manifests, all built by the release workflow.
+- A signed apt and dnf/yum/zypper repository on GitHub Pages and an AUR package (`design-tokens-bin`), updated by the
+  release workflow.
+- `check` fails with the differing lines when an output is missing or stale, for CI.
+- Targets net10.0 and net11.0; the library is trim- and AOT-safe and has no package dependencies.
+- Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
+  deterministic CI builds, package README and icon.

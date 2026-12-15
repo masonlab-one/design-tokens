@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <PackageId>MasonLab.DesignTokens</PackageId>
+    <Description>Read W3C Design Tokens (DTCG 2025.10) in .NET and generate CSS, Tailwind, SCSS, C#, TypeScript, XAML, Dart, Android and iOS outputs and Bootstrap, MUI, Chakra, PrimeNG, Vuetify, Fluent UI and MudBlazor themes from one tokens.json. Derives 50-950 color ramps from one brand color, moves a shade along its ramp until it meets a WCAG contrast you ask for, and checks generated files for drift in CI.</Description>
+    <PackageTags>design-tokens;dtcg;w3c;theming;css;tailwind;color;wcag;contrast;codegen</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MasonLab.DesignTokens.Tests" />
+  </ItemGroup>
+</Project>

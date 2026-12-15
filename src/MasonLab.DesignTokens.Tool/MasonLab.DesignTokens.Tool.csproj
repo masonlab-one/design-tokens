@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <PackageId>MasonLab.DesignTokens.Tool</PackageId>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>design-tokens</ToolCommandName>
+    <RollForward>Major</RollForward>
+    <!-- Every format writes invariant text, so the tool needs no ICU: smaller native binaries and container images. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Description>The design-tokens command: generate CSS, Tailwind, SCSS, C#, TypeScript, XAML, Dart, Android and iOS files, and Bootstrap, shadcn/ui, daisyUI, Material 3, MUI, Ant Design, Chakra UI, PrimeNG, Vuetify, Fluent UI and MudBlazor themes, from W3C Design Tokens (DTCG 2025.10); fail CI when a generated file has drifted from its tokens.</Description>
+    <PackageTags>design-tokens;dtcg;w3c;dotnet-tool;css;tailwind;bootstrap;mui;mudblazor;fluentui;theming;codegen;wcag</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MasonLab.CommandLine" />
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MasonLab.DesignTokens/MasonLab.DesignTokens.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MasonLab.DesignTokens.Tests" />
+  </ItemGroup>
+</Project>

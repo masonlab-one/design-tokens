@@ -1,0 +1,6 @@
+MasonLab.DesignTokens
+Copyright (c) 2026 MasonLab
+
+The color ramp rule (tint and shade weights, rounding) is written to match palette() in PrimeUIX
+(https://github.com/primefaces/primeuix, MIT licence) so the shades agree with PrimeNG, PrimeVue and PrimeReact
+themes. No PrimeUIX code is included.
