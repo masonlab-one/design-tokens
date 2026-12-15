@@ -12,6 +12,49 @@ never silently breaks readability.
 }
 ```
 
+## Example
+
+Button text must stay readable whatever the brand color is. The rule sits on the token:
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "brand": { "$value": "#60a5fa", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+    "onBrand": { "$value": "#ffffff" },
+    "button": {
+      "$value": "{color.brand.500}",
+      "$extensions": { "one.masonlab.tokens": { "minContrast": 4.5, "against": "{color.onBrand}" } }
+    }
+  }
+}
+```
+
+The build moves `color.button` to the first darker step that reaches 4.5:1, or fails if none does. To check by hand:
+`design-tokens contrast "#ffffff" "#2563eb"`. From code:
+
+```csharp
+using MasonLab.DesignTokens.Domain;
+
+var white = TokenColor.ParseHex("#ffffff");
+var brand = TokenColor.ParseHex("#60a5fa");
+
+Console.WriteLine($"brand.500 on white: {ColorContrast.Ratio(white, brand):0.00}:1");
+
+// What the build does for minContrast: walk the ramp from the aliased step towards darker shades.
+var ramp = ColorRamp.Generate(brand);
+var shade = ColorRamp.FindContrasting(ramp, startStep: 500, white, minContrast: 4.5);
+
+Console.WriteLine(shade is { } found
+    ? $"use brand.{found.Step} {found.Color.ToHex()}: {ColorContrast.Ratio(white, found.Color):0.00}:1"
+    : "no shade reaches 4.5:1; the build fails");
+```
+
+```text
+brand.500 on white: 2.54:1
+use brand.700 #4373af: 4.87:1
+```
+
 ## Flow
 
 ```mermaid

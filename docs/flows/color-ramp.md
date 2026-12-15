@@ -6,6 +6,47 @@ _Step 3 of 9 in the [reading order](../README.md#reading-order)._
 engine behind PrimeNG, PrimeVue and PrimeReact) uses in the browser, so a server-rendered page and the single-page app
 show the same shades.
 
+## Example
+
+In a token file, `"ramp": true` adds `.50` to `.950` next to the color:
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "brand": { "$value": "#2563eb", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+    "link": { "$value": "{color.brand.700}" }
+  }
+}
+```
+
+From the command line: `design-tokens ramp "#2563eb"`. From code:
+
+```csharp
+using MasonLab.DesignTokens.Domain;
+
+var brand = TokenColor.ParseHex("#2563eb");
+
+foreach (var shade in ColorRamp.Generate(brand))
+{
+    Console.WriteLine($"{shade.Step,4}  {shade.Color.ToHex()}");
+}
+```
+
+```text
+  50  #f4f7fe
+ 100  #cbdafa
+ 200  #a1bcf6
+ 300  #789ef3
+ 400  #4e81ef
+ 500  #2563eb
+ 600  #1f54c8
+ 700  #1a45a5
+ 800  #143681
+ 900  #0f285e
+ 950  #09193b
+```
+
 ## Flow
 
 ```mermaid
