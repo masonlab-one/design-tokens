@@ -1,0 +1,54 @@
+# Enforce contrast
+
+_Step 4 of 9 in the [reading order](../README.md#reading-order)._
+
+A color token can carry a contrast rule. The build then picks an accessible shade or fails, so changing the brand color
+never silently breaks readability.
+
+```json
+"button": {
+  "$value": "{color.brand.500}",
+  "$extensions": { "one.masonlab.tokens": { "minContrast": 4.5, "against": "{color.onBrand}" } }
+}
+```
+
+## Flow
+
+```mermaid
+flowchart TD
+    S(["color token with minContrast"]) --> V{"color token, and ratio<br/>between 1 and 21?"}
+    V -->|no| E1(["error"])
+    V -->|yes| AG["resolve 'against': a hex color or an alias"]
+    AG --> OP{"token color opaque?"}
+    OP -->|no| E2(["error: needs an opaque color"])
+    OP -->|yes| RS{"value is an alias of a ramp step?"}
+    RS -->|yes| DIR{"'against' lighter than the step?"}
+    DIR -->|yes| DK["walk toward 950 (darker)"]
+    DIR -->|no| LT["walk toward 50 (lighter)"]
+    DK --> F{"a step reaches the ratio?"}
+    LT --> F
+    F -->|yes| USE(["token becomes that step<br/>(alias now points at it)"])
+    F -->|no| E3(["error: no step reaches the ratio"])
+    RS -->|no| CHK{"ratio reached?"}
+    CHK -->|yes| OK(["unchanged"])
+    CHK -->|no| E4(["error: below the ratio"])
+```
+
+- The walk starts at the aliased step and stops at the first step that reaches the ratio, so the result stays as
+  close to the design as possible.
+- The ratio is WCAG 2's: `(L1 + 0.05) / (L2 + 0.05)` with relative luminance from sRGB (`ColorContrast.Ratio`).
+- Use 4.5 for body text, 3 for large text, icons and chart series.
+
+## Checking by hand
+
+```text
+design-tokens contrast '#2563eb' '#ffffff'
+5.17:1  AA text
+```
+
+---
+
+<!-- nav -->
+- Previous: [Generate a color ramp](color-ramp.md)
+- [Documentation home](../README.md)
+- Next: [Build outputs](build-outputs.md)
