@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/MasonLab.DesignTokens/MasonLab.DesignTokens.csproj" />
+    <ProjectReference Include="../../src/MasonLab.DesignTokens.Tool/MasonLab.DesignTokens.Tool.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="MasonLab.DesignTokens.SharedKernel" />
+    <Using Include="MasonLab.DesignTokens.Domain" />
+    <Using Include="MasonLab.DesignTokens.Application" />
+    <Using Include="MasonLab.DesignTokens.Application.Formats" />
+    <!-- The sample's generated C# compiles here under warnings-as-errors, and the sample folder is the drift test's input. -->
+    <Compile Include="../../samples/basic/out/DesignTokens.cs" Link="Sample/DesignTokens.cs" />
+    <None Include="../../samples/basic/**" LinkBase="samples/basic" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

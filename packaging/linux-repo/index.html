@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>design-tokens package repository</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1rem}pre{background:#f4f4f5;padding:1rem;overflow:auto}</style>
+<h1>design-tokens package repository</h1>
+<p>Signed packages of <a href="https://github.com/masonlab-one/design-tokens">design-tokens</a> for Linux, x64 and arm64.</p>
+<h2>Debian, Ubuntu, Mint</h2>
+<pre>curl -fsSL https://masonlab-one.github.io/design-tokens/masonlab.gpg | sudo tee /usr/share/keyrings/masonlab.gpg &gt; /dev/null
+echo "deb [signed-by=/usr/share/keyrings/masonlab.gpg] https://masonlab-one.github.io/design-tokens/apt stable main" | sudo tee /etc/apt/sources.list.d/design-tokens.list
+sudo apt update &amp;&amp; sudo apt install design-tokens</pre>
+<h2>Fedora, RHEL, Rocky, Alma</h2>
+<pre>sudo curl -fsSL -o /etc/yum.repos.d/design-tokens.repo https://masonlab-one.github.io/design-tokens/rpm/design-tokens.repo
+sudo dnf install design-tokens</pre>
+<h2>openSUSE</h2>
+<pre>sudo zypper addrepo https://masonlab-one.github.io/design-tokens/rpm/design-tokens.repo
+sudo zypper install design-tokens</pre>
+<p>Signing key: <a href="masonlab.asc">masonlab.asc</a>.</p>
+</html>
