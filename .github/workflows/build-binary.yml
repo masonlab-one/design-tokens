@@ -1,0 +1,75 @@
+# Builds one native AOT binary of the design-tokens tool, smoke-tests it and uploads the archive as artifact bin-<rid>.
+# Called by release.yml, once per runtime.
+name: build-binary
+
+on:
+  workflow_call:
+    inputs:
+      rid:
+        type: string
+        required: true
+      os:
+        type: string
+        required: true
+      image:
+        description: Docker image to build in (the musl builds); empty to build on the runner.
+        type: string
+        default: ''
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ inputs.rid }}
+    runs-on: ${{ inputs.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: inputs.image == ''
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Publish native AOT and smoke-test it
+        run: |
+          cat > build.sh <<'SCRIPT'
+          set -eu
+          dotnet publish src/MasonLab.DesignTokens.Tool -c Release -f net10.0 -r "$RID" \
+            -p:PublishAot=true -p:Version="$VERSION" -p:IncludeSourceRevisionInInformationalVersion=false -o publish
+          exe=publish/MasonLab.DesignTokens.Tool; [ -f "$exe.exe" ] && exe="$exe.exe"
+          "$exe" --version | grep -qx "$VERSION"
+          "$exe" check --config samples/basic/design-tokens.json
+          SCRIPT
+          if [ -n "${{ inputs.image }}" ]; then
+            docker run --rm -v "$PWD:/src" -w /src -e RID="${{ inputs.rid }}" -e VERSION="$VERSION" \
+              "${{ inputs.image }}" sh -c 'sh build.sh && chown -R '"$(id -u):$(id -g)"' publish'
+          else
+            RID="${{ inputs.rid }}" sh build.sh
+          fi
+      - name: Archive
+        run: |
+          name="design-tokens-$VERSION-${{ inputs.rid }}"
+          mkdir -p stage dist
+          if [ -f publish/MasonLab.DesignTokens.Tool.exe ]; then
+            cp publish/MasonLab.DesignTokens.Tool.exe stage/design-tokens.exe
+          else
+            cp publish/MasonLab.DesignTokens.Tool stage/design-tokens
+          fi
+          cp LICENSE-MIT LICENSE-APACHE NOTICE README.md stage/
+          case "${{ inputs.rid }}" in
+            win-*) (cd stage && pwsh -NoProfile -Command "Compress-Archive -Path * -DestinationPath ../dist/$name.zip") ;;
+            *) tar -czf "dist/$name.tar.gz" -C stage . ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ inputs.rid }}
+          path: dist/*
