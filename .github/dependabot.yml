@@ -4,7 +4,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One pull request a week for every NuGet update, so related bumps (xunit.v3 and its runner) land together.
+    groups:
+      nuget:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

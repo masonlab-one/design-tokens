@@ -161,21 +161,22 @@ internal sealed class ThemeRoles
 
         public TokenColor Primary => Color("primary")!.Value;
 
-        /// <summary>The primary color's 50-950 ramp: its own derived steps when it has them, else computed.</summary>
-        public IReadOnlyList<RampShade> PrimaryRamp
+        private IReadOnlyList<RampShade>? _primaryRamp;
+
+        /// <summary>The primary color's 50-950 ramp: its own derived steps when it has them, else computed. Built once.</summary>
+        public IReadOnlyList<RampShade> PrimaryRamp => _primaryRamp ??= BuildPrimaryRamp();
+
+        private IReadOnlyList<RampShade> BuildPrimaryRamp()
         {
-            get
+            var token = _roles["primary"];
+            foreach (var basePath in new[] { token.Path, token.AliasOf is { } alias ? alias[..Math.Max(0, alias.LastIndexOf('.'))] : null })
             {
-                var token = _roles["primary"];
-                foreach (var basePath in new[] { token.Path, token.AliasOf is { } alias ? alias[..Math.Max(0, alias.LastIndexOf('.'))] : null })
+                if (basePath is { Length: > 0 } && ColorRamp.Steps.All(s => _tokens.TryGet($"{basePath}.{s}", out var t) && t.Type == TokenTypes.Color))
                 {
-                    if (basePath is { Length: > 0 } && ColorRamp.Steps.All(s => _tokens.TryGet($"{basePath}.{s}", out var t) && t.Type == TokenTypes.Color))
-                    {
-                        return [.. ColorRamp.Steps.Select(s => new RampShade(s, _tokens[$"{basePath}.{s}"].GetColor()))];
-                    }
+                    return [.. ColorRamp.Steps.Select(s => new RampShade(s, _tokens[$"{basePath}.{s}"].GetColor()))];
                 }
-                return ColorRamp.Generate(Primary.WithoutAlpha());
             }
+            return ColorRamp.Generate(Primary.WithoutAlpha());
         }
 
         public TokenColor Step(int step) => PrimaryRamp.First(s => s.Step == step).Color;
