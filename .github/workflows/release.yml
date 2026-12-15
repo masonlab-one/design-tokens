@@ -61,6 +61,7 @@ jobs:
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   binaries:
+    # Linux and Windows. The apt/dnf repository and the container image need only these, so they do not wait for macOS.
     needs: verify
     strategy:
       fail-fast: true
@@ -73,58 +74,30 @@ jobs:
           # because JavaScript actions such as checkout cannot run inside Alpine on arm64.
           - { rid: linux-musl-x64, os: ubuntu-24.04, image: 'mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot' }
           - { rid: linux-musl-arm64, os: ubuntu-24.04-arm, image: 'mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot' }
-          - { rid: osx-x64, os: macos-15-intel }
-          - { rid: osx-arm64, os: macos-15 }
           - { rid: win-x64, os: windows-2025 }
           - { rid: win-arm64, os: windows-11-arm }
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7
-      - if: matrix.image == ''
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            10.0.x
-            11.0.x
-      - name: Publish native AOT and smoke-test it
-        run: |
-          cat > build.sh <<'SCRIPT'
-          set -eu
-          dotnet publish src/MasonLab.DesignTokens.Tool -c Release -f net10.0 -r "$RID" \
-            -p:PublishAot=true -p:Version="$VERSION" -p:IncludeSourceRevisionInInformationalVersion=false -o publish
-          exe=publish/MasonLab.DesignTokens.Tool; [ -f "$exe.exe" ] && exe="$exe.exe"
-          "$exe" --version | grep -qx "$VERSION"
-          "$exe" check --config samples/basic/design-tokens.json
-          SCRIPT
-          if [ -n "${{ matrix.image }}" ]; then
-            docker run --rm -v "$PWD:/src" -w /src -e RID="${{ matrix.rid }}" -e VERSION="$VERSION" \
-              "${{ matrix.image }}" sh -c 'sh build.sh && chown -R '"$(id -u):$(id -g)"' publish'
-          else
-            RID="${{ matrix.rid }}" sh build.sh
-          fi
-      - name: Archive
-        run: |
-          name="design-tokens-$VERSION-${{ matrix.rid }}"
-          mkdir -p stage dist
-          if [ -f publish/MasonLab.DesignTokens.Tool.exe ]; then
-            cp publish/MasonLab.DesignTokens.Tool.exe stage/design-tokens.exe
-          else
-            cp publish/MasonLab.DesignTokens.Tool stage/design-tokens
-          fi
-          cp LICENSE-MIT LICENSE-APACHE NOTICE README.md stage/
-          case "${{ matrix.rid }}" in
-            win-*) (cd stage && pwsh -NoProfile -Command "Compress-Archive -Path * -DestinationPath ../dist/$name.zip") ;;
-            *) tar -czf "dist/$name.tar.gz" -C stage . ;;
-          esac
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bin-${{ matrix.rid }}
-          path: dist/*
+    uses: ./.github/workflows/build-binary.yml
+    with:
+      rid: ${{ matrix.rid }}
+      os: ${{ matrix.os }}
+      image: ${{ matrix.image || '' }}
+      version: ${{ needs.verify.outputs.version }}
+
+  binaries-macos:
+    # Hosted macOS runners, arm64 above all, can queue for a long time; only the release attachments and Homebrew wait
+    # for these.
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { rid: osx-x64, os: macos-15-intel }
+          - { rid: osx-arm64, os: macos-15 }
+    uses: ./.github/workflows/build-binary.yml
+    with:
+      rid: ${{ matrix.rid }}
+      os: ${{ matrix.os }}
+      version: ${{ needs.verify.outputs.version }}
 
   linux:
     needs: [verify, binaries]
@@ -198,7 +171,7 @@ jobs:
             org.opencontainers.image.version=${{ env.VERSION }}
 
   assets:
-    needs: [verify, binaries, linux]
+    needs: [verify, binaries, binaries-macos, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
