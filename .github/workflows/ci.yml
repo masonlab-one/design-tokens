@@ -8,6 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Package links point at the docs site
+        run: |
+          grep -q "<PackageProjectUrl>https://docs.masonlab.one/packages/design-tokens/</PackageProjectUrl>" Directory.Build.props || { echo "::error::PackageProjectUrl in Directory.Build.props must be https://docs.masonlab.one/packages/design-tokens/"; exit 1; }
+          grep -qF "https://docs.masonlab.one/packages/design-tokens/" README.md || { echo "::error::README.md must link https://docs.masonlab.one/packages/design-tokens/"; exit 1; }
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |

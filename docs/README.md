@@ -18,8 +18,8 @@ step to its flow page; every page ends with links to the previous and next page 
 | 5 | [Build outputs](flows/build-outputs.md) | `design-tokens.json` to written files; `build` and `generate`. |
 | 6 | [Theme a UI library](flows/theme-ui-library.md) | Roles, light and dark schemes, and the theme formats. |
 | 7 | [Check for drift](flows/check-drift.md) | `design-tokens check` in CI. |
-| 8 | [Architecture](architecture.md) | The two packages, their layers and how they depend on each other. |
-| 9 | [Release a version](flows/release.md) | NuGet packages, native binaries, Linux packages, container image and install channels. |
+| 8 | [Reference](reference.md) | Every command and option, the configuration file, and the library types. |
+| 9 | [Troubleshooting and FAQ](troubleshooting.md) | Fixes for the errors people hit first, and answers to common questions. |
 
 ## Terms
 

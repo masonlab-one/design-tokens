@@ -7,6 +7,7 @@
 [![Tool](https://img.shields.io/nuget/vpre/MasonLab.DesignTokens.Tool?label=dotnet%20tool)](https://www.nuget.org/packages/MasonLab.DesignTokens.Tool)
 [![.NET](https://img.shields.io/badge/.NET-10.0%20%7C%2011.0-512BD4)](https://dotnet.microsoft.com/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](https://github.com/masonlab-one/design-tokens#licence)
+[![Docs](https://img.shields.io/badge/docs-docs.masonlab.one-2563EB)](https://docs.masonlab.one/packages/design-tokens/)
 
 One `tokens.json` for your brand, and every file that needs it generated from it: CSS variables, Tailwind v3 and v4
 themes, SCSS, C#, TypeScript, XAML, Flutter, Android and iOS colors, and ready-made themes for Bootstrap, shadcn/ui,

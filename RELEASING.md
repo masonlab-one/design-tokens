@@ -1,6 +1,4 @@
-# Release a version
-
-_Step 9 of 9 in the [reading order](../README.md#reading-order)._
+# Releasing
 
 One tag publishes the NuGet packages, native binaries for eight platforms, Linux packages, a container image and the
 install channels. Every publishing job waits for the tag to pass the same checks.
@@ -40,9 +38,3 @@ flowchart TD
 3. Merge that change to `main`, then create the GitHub release with tag `vX.Y.Z`.
 
 A version on nuget.org cannot be deleted, only unlisted. Fix a bad release with a new version.
-
----
-
-<!-- nav -->
-- Previous: [Architecture](../architecture.md)
-- [Documentation home](../README.md)

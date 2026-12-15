@@ -2,8 +2,8 @@
 
 _Step 2 of 9 in the [reading order](../README.md#reading-order)._
 
-`TokenSet.Load(paths)` (or `TokenSet.Parse(json)`) turns DTCG 2025.10 documents into a list of resolved tokens. The
-work is done by the internal `TokenReader` in four passes.
+`TokenSet.Load(paths)` (or `TokenSet.Parse(json)`) turns DTCG 2025.10 documents into a list of resolved tokens. Reading
+happens in the steps below, so you can tell which rule a token file broke.
 
 ## Flow
 
