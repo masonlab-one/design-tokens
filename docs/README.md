@@ -21,9 +21,7 @@ step to its flow page; every page ends with links to the previous and next page 
 | 8 | [Architecture](architecture.md) | The two packages, their layers and how they depend on each other. |
 | 9 | [Release a version](flows/release.md) | NuGet packages, native binaries, Linux packages, container image and install channels. |
 
-How the package works, from first install to every flow inside it. New here? Go to
-[Getting started](getting-started.md). The project [README](https://github.com/masonlab-one/design-tokens#readme)
-has the short pitch and quick reference.
+## Terms
 
 - **Token:** an object with `$value` in a DTCG file, addressed by its dotted path (`color.brand`).
 - **Group:** an object without `$value`; it can set `$type` and `$deprecated` for the tokens inside.
