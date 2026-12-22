@@ -7,8 +7,8 @@ install channels. Every publishing job waits for the tag to pass the same checks
 
 ```mermaid
 flowchart TD
-    T(["Maintainer creates release vX.Y.Z on main"]) --> V["verify<br/>tag on main, version, dotnet test"]
-    V --> N["nuget<br/>environment 'nuget' approval,<br/>pack both packages, trusted publishing push"]
+    T(["Maintainer creates release vX.Y.Z on main"]) --> V["verify<br/>tag on main, changelog, dotnet test,<br/>pack both packages"]
+    V --> N["nuget<br/>environment 'nuget' approval,<br/>trusted publishing push"]
     V --> B["binaries (8 runners)<br/>linux x64/arm64 (glibc and musl),<br/>osx x64/arm64, win x64/arm64:<br/>Native AOT publish, archive"]
     B --> L["linux<br/>deb, rpm, apk with nfpm"]
     B --> I["image<br/>ghcr.io/masonlab-one/design-tokens<br/>(musl binaries)"]
@@ -21,7 +21,7 @@ flowchart TD
 
 ## Rules
 
-- **Tag on `main` only.** `verify` fails for any other commit.
+- **Tag on `main` only.** `verify` fails for any other commit, and for a version with no section in `CHANGELOG.md`.
 - **Prereleases stay off the channels.** A version with `-` (such as `0.2.0-rc.1`) publishes NuGet packages, binaries,
   Linux packages and the image, but not the apt/dnf repository, AUR, Homebrew, Scoop or winget.
 - **Optional jobs skip cleanly.** `linux-repo`, `aur` and `channels` need their secrets (signing key, AUR key,
