@@ -1,5 +1,6 @@
 name: release
-# Runs when a version tag (v0.1.0, v1.2.3-rc.1) is pushed on main:
+# Runs when a version tag (v0.1.0, v1.2.3-rc.1) is pushed on main. The tests and every build run first. Then the `nuget`
+# environment asks for approval, once for the whole release, and nothing is published anywhere before NuGet succeeds:
 # - nuget:    the library and the `dotnet tool` to nuget.org (Trusted Publishing: no stored API key).
 # - binaries: native AOT builds of `design-tokens` for Windows, macOS and Linux (glibc and musl), x64 and arm64.
 # - linux:    .deb, .rpm and .apk packages of those binaries.
@@ -45,31 +46,8 @@ jobs:
           path: artifacts/*nupkg
           if-no-files-found: error
 
-  nuget:
-    # Pushes the packages that verify built and tested, so nothing is rebuilt after the approval.
-    needs: verify
-    runs-on: ubuntu-latest
-    environment: nuget
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: packages
-          path: artifacts
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 11.0.x
-      - name: NuGet login (OIDC to temporary API key)
-        uses: NuGet/login@v1
-        id: login
-        with:
-          user: ${{ secrets.NUGET_USER }}
-      - name: Push to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-
   binaries:
-    # Linux and Windows. The apt/dnf repository and the container image need only these, so they do not wait for macOS.
+    # Linux and Windows. The Linux packages need only these, so they do not wait for macOS.
     needs: verify
     strategy:
       fail-fast: true
@@ -92,8 +70,7 @@ jobs:
       version: ${{ needs.verify.outputs.version }}
 
   binaries-macos:
-    # Hosted macOS runners, arm64 above all, can queue for a long time; only the release attachments and Homebrew wait
-    # for these.
+    # Hosted macOS runners, arm64 above all, can queue for a long time, and the approval waits for them.
     needs: verify
     strategy:
       fail-fast: true
@@ -135,8 +112,32 @@ jobs:
           name: linux-packages
           path: packages/*
 
+  nuget:
+    # Pushes the packages that verify built and tested, so nothing is rebuilt after the approval. It needs every build, so
+    # approval is only asked for a release that builds on all platforms; every other publishing job needs this one.
+    needs: [verify, binaries, binaries-macos, linux]
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: artifacts
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: NuGet login (OIDC to temporary API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push to nuget.org
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
   image:
-    needs: [verify, binaries]
+    needs: [verify, nuget]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -179,7 +180,7 @@ jobs:
             org.opencontainers.image.version=${{ env.VERSION }}
 
   assets:
-    needs: [verify, binaries, binaries-macos, linux]
+    needs: [verify, nuget]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -189,6 +190,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
+          # Not the NuGet packages (artifact "packages"): those go to nuget.org only.
+          pattern: '{bin-*,linux-packages}'
           path: dist
           merge-multiple: true
       - name: Channel manifests and checksums
@@ -209,7 +212,7 @@ jobs:
     # Adds the .deb and .rpm packages to the signed apt and dnf repository on the gh-pages branch
     # (https://docs.masonlab.one/design-tokens). Skipped for prereleases and until the signing-key secrets exist:
     # run packaging/linux-repo/create-signing-key.sh once, and serve GitHub Pages from the gh-pages branch.
-    needs: [verify, linux]
+    needs: [verify, nuget]
     if: ${{ !contains(needs.verify.outputs.version, '-') }}
     runs-on: ubuntu-latest
     permissions:

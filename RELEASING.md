@@ -1,20 +1,21 @@
 # Releasing
 
 One tag publishes the NuGet packages, native binaries for eight platforms, Linux packages, a container image and the
-install channels. Every publishing job waits for the tag to pass the same checks.
+install channels. The tests and every build run first, then one approval
+releases to all of them.
 
 ## Flow
 
 ```mermaid
 flowchart TD
     T(["Maintainer creates release vX.Y.Z on main"]) --> V["verify<br/>tag on main, changelog, dotnet test,<br/>pack both packages"]
-    V --> N["nuget<br/>environment 'nuget' approval,<br/>trusted publishing push"]
     V --> B["binaries (8 runners)<br/>linux x64/arm64 (glibc and musl),<br/>osx x64/arm64, win x64/arm64:<br/>Native AOT publish, archive"]
     B --> L["linux<br/>deb, rpm, apk with nfpm"]
-    B --> I["image<br/>ghcr.io/masonlab-one/design-tokens<br/>(musl binaries)"]
-    B --> A["assets<br/>SHA256SUMS, channel manifests,<br/>attach to the GitHub release"]
-    L --> A
-    L --> LR["linux-repo (stable only)<br/>signed apt and dnf repository<br/>on GitHub Pages"]
+    B --> N["nuget<br/>environment 'nuget' approval<br/>for the whole release,<br/>trusted publishing push"]
+    L --> N
+    N --> I["image<br/>ghcr.io/masonlab-one/design-tokens<br/>(musl binaries)"]
+    N --> A["assets<br/>SHA256SUMS, channel manifests,<br/>attach to the GitHub release"]
+    N --> LR["linux-repo (stable only)<br/>signed apt and dnf repository<br/>on GitHub Pages"]
     A --> CH["channels (stable only)<br/>Homebrew tap, Scoop bucket,<br/>winget manifest"]
     A --> AUR["aur (stable only)<br/>design-tokens-bin"]
 ```
@@ -26,8 +27,11 @@ flowchart TD
   Linux packages and the image, but not the apt/dnf repository, AUR, Homebrew, Scoop or winget.
 - **Optional jobs skip cleanly.** `linux-repo`, `aur` and `channels` need their secrets (signing key, AUR key,
   channels token). Without them the job logs that it skipped and succeeds.
-- **NuGet waits for a person.** The `nuget` environment requires a maintainer's approval; no API key is stored
-  (trusted publishing trades the workflow's OIDC token for a short-lived key).
+- **One approval for the whole release.** The `nuget` environment asks for a maintainer's approval once the tests and
+  all builds pass. NuGet goes first, and every other channel waits for it to succeed. No API key is stored (trusted
+  publishing trades the workflow's OIDC token for a short-lived key).
+- **After NuGet, channels fail on their own.** `image`, `assets` and `linux-repo` do not wait for each other; `aur` and
+  `channels` need `assets`. If one fails, use "Re-run failed jobs": NuGet is not published again.
 - **Native builds.** glibc binaries build on Ubuntu 22.04 for wide compatibility; musl binaries build in the Alpine AOT
   SDK image. The tool keeps `InvariantGlobalization` on, so it needs no ICU on the target.
 
