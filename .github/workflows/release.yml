@@ -1,14 +1,16 @@
 name: release
-# Runs when a version tag (v0.1.0, v1.2.3-rc.1) is pushed on main. The tests and every build run first. Then the `nuget`
-# environment asks for approval, once for the whole release, and nothing is published anywhere before NuGet succeeds:
+# Runs when a version tag (v0.1.0, v1.2.3-rc.1) is pushed on main. The tests and the Windows and Linux builds run first.
+# Then the `nuget` environment asks for approval, once for the whole release, and nothing is published anywhere before
+# NuGet succeeds. macOS builds alongside and joins when it is done; nothing else waits for it:
 # - nuget:    the library and the `dotnet tool` to nuget.org (Trusted Publishing: no stored API key).
 # - binaries: native AOT builds of `design-tokens` for Windows, macOS and Linux (glibc and musl), x64 and arm64.
 # - linux:    .deb, .rpm and .apk packages of those binaries.
 # - image:    ghcr.io/masonlab-one/design-tokens (linux/amd64 and linux/arm64).
-# - assets:   archives, packages, SHA256SUMS, the Homebrew formula, Scoop manifest, winget manifests and the AUR
+# - assets:   Windows and Linux archives, packages, SHA256SUMS, the Scoop manifest, winget manifests and the AUR
 #             PKGBUILD on the GitHub release.
-# - linux-repo, aur, channels: the signed apt/dnf repository, the AUR package and Homebrew/Scoop/winget, each once its
-#             secret exists.
+# - linux-repo, aur, channels: the signed apt/dnf repository, the AUR package and Scoop/winget, each once its secret
+#             exists.
+# - macos, homebrew: the macOS archives, their checksums and the Homebrew formula on the GitHub release, then the tap.
 on:
   push:
     tags: ['v*']
@@ -70,7 +72,8 @@ jobs:
       version: ${{ needs.verify.outputs.version }}
 
   binaries-macos:
-    # Hosted macOS runners, arm64 above all, can queue for a long time, and the approval waits for them.
+    # Hosted macOS runners, arm64 above all, can queue for a long time, so only the `macos` and `homebrew` jobs
+    # wait for these.
     needs: verify
     strategy:
       fail-fast: true
@@ -113,9 +116,10 @@ jobs:
           path: packages/*
 
   nuget:
-    # Pushes the packages that verify built and tested, so nothing is rebuilt after the approval. It needs every build, so
-    # approval is only asked for a release that builds on all platforms; every other publishing job needs this one.
-    needs: [verify, binaries, binaries-macos, linux]
+    # Pushes the packages that verify built and tested, so nothing is rebuilt after the approval. It needs the
+    # Windows and Linux builds, so approval is only asked for a release that builds there; every other publishing job
+    # needs this one.
+    needs: [verify, binaries, linux]
     runs-on: ubuntu-latest
     environment: nuget
     permissions:
@@ -190,15 +194,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          # Not the NuGet packages (artifact "packages"): those go to nuget.org only.
-          pattern: '{bin-*,linux-packages}'
+          # Not the NuGet packages (artifact "packages"), which go to nuget.org only, nor macOS, which the `macos` job adds.
+          pattern: '{bin-linux-*,bin-win-*,linux-packages}'
           path: dist
           merge-multiple: true
       - name: Channel manifests and checksums
         run: |
-          python3 packaging/render-channels.py "$VERSION" dist channels
+          python3 packaging/render-channels.py "$VERSION" dist channels aur scoop winget
           (cd channels/winget && tar -czf "../../dist/winget-manifests-$VERSION.tar.gz" .)
-          cp channels/design-tokens.rb channels/design-tokens.json dist/
+          cp channels/design-tokens.json dist/
           cp channels/aur/PKGBUILD dist/PKGBUILD
           (cd dist && sha256sum * > SHA256SUMS)
       - name: Attach to the GitHub release (created from the tag if it does not exist yet)
@@ -267,8 +271,8 @@ jobs:
         name: Render PKGBUILD and .SRCINFO from the release assets
         run: |
           mkdir -p dist
-          gh release download "v$VERSION" --dir dist --pattern 'design-tokens-*'
-          python3 packaging/render-channels.py "$VERSION" dist channels
+          gh release download "v$VERSION" --dir dist --pattern 'design-tokens-*-linux-*'
+          python3 packaging/render-channels.py "$VERSION" dist channels aur
           docker run --rm -v "$PWD/channels/aur:/pkg" archlinux:base-devel bash -c \
             'useradd -m b && cp /pkg/PKGBUILD /home/b/ && cd /home/b && su b -c "makepkg --printsrcinfo" > /pkg/.SRCINFO'
         env:
@@ -289,8 +293,8 @@ jobs:
           fi
 
   channels:
-    # Publishes the formula and manifests from `assets` to the package managers. Skipped until the repository secret
-    # CHANNELS_TOKEN exists: a fine-grained token (resource owner masonlab-one) with Contents read and write on
+    # Publishes the manifests from `assets` to Scoop and winget. Skipped until the repository secret CHANNELS_TOKEN
+    # exists: a fine-grained token (resource owner masonlab-one) with Contents read and write on
     # masonlab-one/homebrew-tap and masonlab-one/scoop-bucket. The winget step also needs WINGET_TOKEN, a classic token
     # with public_repo: a fine-grained token cannot open the pull request on microsoft/winget-pkgs.
     # winget-releaser only updates a package winget already lists: the first version is submitted once by hand with the
@@ -304,22 +308,18 @@ jobs:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
       - if: env.CHANNELS_TOKEN == ''
-        run: echo "::notice::CHANNELS_TOKEN is not set; Homebrew and Scoop were not updated."
+        run: echo "::notice::CHANNELS_TOKEN is not set; Scoop was not updated."
       - if: env.CHANNELS_TOKEN != ''
-        name: Homebrew tap and Scoop bucket
+        name: Scoop bucket
         run: |
-          base="https://github.com/masonlab-one/design-tokens/releases/download/v$VERSION"
-          for pair in homebrew-tap:Formula/design-tokens.rb:design-tokens.rb scoop-bucket:bucket/design-tokens.json:design-tokens.json; do
-            IFS=: read -r repo path asset <<< "$pair"
-            git clone --depth 1 "https://x-access-token:$CHANNELS_TOKEN@github.com/masonlab-one/$repo.git" "$repo"
-            mkdir -p "$repo/$(dirname "$path")"
-            curl -fsSL "$base/$asset" -o "$repo/$path"
-            git -C "$repo" add -A
-            if ! git -C "$repo" diff --cached --quiet; then
-              git -C "$repo" -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -m "design-tokens $VERSION"
-              git -C "$repo" push
-            fi
-          done
+          git clone --depth 1 "https://x-access-token:$CHANNELS_TOKEN@github.com/masonlab-one/scoop-bucket.git" scoop-bucket
+          mkdir -p scoop-bucket/bucket
+          curl -fsSL "https://github.com/masonlab-one/design-tokens/releases/download/v$VERSION/design-tokens.json" -o scoop-bucket/bucket/design-tokens.json
+          git -C scoop-bucket add -A
+          if ! git -C scoop-bucket diff --cached --quiet; then
+            git -C scoop-bucket -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -m "design-tokens $VERSION"
+            git -C scoop-bucket push
+          fi
       - if: env.WINGET_TOKEN == ''
         run: echo "::notice::WINGET_TOKEN is not set; winget was not updated."
       - if: env.WINGET_TOKEN != ''
@@ -331,3 +331,56 @@ jobs:
           installers-regex: '-win-(x64|arm64)\.zip$'
           fork-user: masonlab-one
           token: ${{ secrets.WINGET_TOKEN }}
+
+  macos:
+    # Adds the macOS archives, their checksums and the Homebrew formula to the GitHub release once the macOS builds are
+    # done. If one of those fails, only this job and `homebrew` are skipped; "Re-run failed jobs" picks them up.
+    needs: [verify, binaries-macos, assets]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          # The formula also covers Linux with Homebrew, so it needs the two glibc archives' checksums.
+          pattern: '{bin-osx-*,bin-linux-x64,bin-linux-arm64}'
+          path: dist
+          merge-multiple: true
+      - name: Homebrew formula and checksums
+        run: |
+          python3 packaging/render-channels.py "$VERSION" dist channels homebrew
+          mkdir -p upload
+          cp dist/*-osx-*.tar.gz channels/design-tokens.rb upload/
+          gh release download "v$VERSION" --pattern SHA256SUMS --output SHA256SUMS.release
+          # Drop the lines a previous attempt of this job added, so a re-run does not list a file twice.
+          { grep -vE -- '-osx-|design-tokens\.rb$' SHA256SUMS.release; (cd upload && sha256sum *); } | sort -k2 > SHA256SUMS
+          mv SHA256SUMS upload/
+      - name: Add to the GitHub release
+        run: gh release upload "v$VERSION" upload/* --clobber
+
+  homebrew:
+    # Publishes the formula from `macos` to the Homebrew tap, with the same CHANNELS_TOKEN as `channels`.
+    needs: [verify, macos]
+    if: ${{ !contains(needs.verify.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      CHANNELS_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
+    steps:
+      - if: env.CHANNELS_TOKEN == ''
+        run: echo "::notice::CHANNELS_TOKEN is not set; Homebrew was not updated."
+      - if: env.CHANNELS_TOKEN != ''
+        name: Homebrew tap
+        run: |
+          git clone --depth 1 "https://x-access-token:$CHANNELS_TOKEN@github.com/masonlab-one/homebrew-tap.git" homebrew-tap
+          mkdir -p homebrew-tap/Formula
+          curl -fsSL "https://github.com/masonlab-one/design-tokens/releases/download/v$VERSION/design-tokens.rb" -o homebrew-tap/Formula/design-tokens.rb
+          git -C homebrew-tap add -A
+          if ! git -C homebrew-tap diff --cached --quiet; then
+            git -C homebrew-tap -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -m "design-tokens $VERSION"
+            git -C homebrew-tap push
+          fi

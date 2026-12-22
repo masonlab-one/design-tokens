@@ -1,6 +1,9 @@
 """Writes the Homebrew formula, Scoop manifest, winget manifests and AUR PKGBUILD for a release from the archives in dist/.
 
-Usage: python3 packaging/render-channels.py <version> <dist folder> <output folder>
+Usage: python3 packaging/render-channels.py <version> <dist folder> <output folder> [homebrew] [aur] [scoop] [winget]
+
+Without a channel name it writes all four. Each channel needs only its own platforms' archives in the dist folder, so
+the release can publish the others before the macOS builds are done.
 """
 import hashlib
 import json
@@ -11,6 +14,10 @@ REPO = "https://github.com/masonlab-one/design-tokens"
 DESCRIPTION = "Generate CSS, Tailwind, Bootstrap, MUI, Chakra, PrimeNG, Fluent, MudBlazor and other themes and code from W3C design tokens."
 
 version, dist, out = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+CHANNELS = ("homebrew", "aur", "scoop", "winget")
+channels = sys.argv[4:] or CHANNELS
+if unknown := set(channels) - set(CHANNELS):
+    sys.exit(f"unknown channel: {', '.join(sorted(unknown))}")
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -114,13 +121,17 @@ def pkgbuild() -> str:
     )
 
 
-(out / "design-tokens.rb").write_text(formula())
-aur_dir = out / "aur"
-aur_dir.mkdir(exist_ok=True)
-(aur_dir / "PKGBUILD").write_text(pkgbuild())
-(out / "design-tokens.json").write_text(scoop())
-winget_dir = out / "winget"
-winget_dir.mkdir(exist_ok=True)
-for name, text in winget().items():
-    (winget_dir / name).write_text(text)
-print(f"wrote channel manifests for {version} to {out}")
+if "homebrew" in channels:
+    (out / "design-tokens.rb").write_text(formula())
+if "aur" in channels:
+    aur_dir = out / "aur"
+    aur_dir.mkdir(exist_ok=True)
+    (aur_dir / "PKGBUILD").write_text(pkgbuild())
+if "scoop" in channels:
+    (out / "design-tokens.json").write_text(scoop())
+if "winget" in channels:
+    winget_dir = out / "winget"
+    winget_dir.mkdir(exist_ok=True)
+    for name, text in winget().items():
+        (winget_dir / name).write_text(text)
+print(f"wrote {', '.join(channels)} for {version} to {out}")
