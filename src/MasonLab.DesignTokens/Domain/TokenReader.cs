@@ -317,12 +317,34 @@ internal sealed class TokenReader
         return node;
     }
 
+    // "after" + "steps": an alias of a ramp step is placed a number of steps past another pick of the same ramp.
     // "minContrast" + "against": an alias of a ramp step moves along the ramp until it passes; anything else must pass.
     private (JsonNode? Value, string? AliasOf) ApplyContrast(RawToken raw, string type, JsonNode? value, string? aliasOf)
     {
-        if (raw.Extensions?[TokenSet.ExtensionKey] is not JsonObject settings || settings["minContrast"] is not JsonValue min)
+        if (raw.Extensions?[TokenSet.ExtensionKey] is not JsonObject settings)
         {
             return (value, aliasOf);
+        }
+        if (settings["steps"] is not null && settings["after"] is null)
+        {
+            throw new DesignTokenException($"'{raw.Path}': \"steps\" needs \"after\".");
+        }
+
+        var startStep = settings["after"] is { } after ? StepAfter(raw, type, aliasOf, after, settings["steps"]) : (int?)null;
+        if (settings["minContrast"] is not JsonValue min)
+        {
+            if (settings["minContrast"] is not null)
+            {
+                throw new DesignTokenException($"'{raw.Path}': minContrast must be a number between 1 and 21.");
+            }
+            if (startStep is not { } placed)
+            {
+                return (value, aliasOf);
+            }
+
+            var rampSource = _raw[aliasOf!].DerivedFrom!;
+            var placedShade = ColorRamp.Generate(Resolve(rampSource).GetColor()).Single(s => s.Step == placed);
+            return (JsonValue.Create(placedShade.Color.ToHex()), string.Create(CultureInfo.InvariantCulture, $"{rampSource}.{placed}"));
         }
         if (type != TokenTypes.Color || !min.TryGetValue<double>(out var ratio) || ratio is < 1 or > 21)
         {
@@ -337,10 +359,11 @@ internal sealed class TokenReader
         }
         if (aliasOf is not null && _raw[aliasOf].DerivedFrom is { } source)
         {
+            var from = startStep ?? _raw[aliasOf].Step;
             var ramp = ColorRamp.Generate(Resolve(source).GetColor());
-            var shade = ColorRamp.FindContrasting(ramp, _raw[aliasOf].Step, against, ratio)
+            var shade = ColorRamp.FindContrasting(ramp, from, against, ratio)
                 ?? throw new DesignTokenException(
-                    $"'{raw.Path}': no step of '{source}' from {_raw[aliasOf].Step} reaches {ratio}:1 against {against.ToHex()}.");
+                    $"'{raw.Path}': no step of '{source}' from {from} reaches {ratio}:1 against {against.ToHex()}.");
             return (JsonValue.Create(shade.Color.ToHex()), string.Create(CultureInfo.InvariantCulture, $"{source}.{shade.Step}"));
         }
 
@@ -349,6 +372,34 @@ internal sealed class TokenReader
             ? (value, aliasOf)
             : throw new DesignTokenException(string.Create(CultureInfo.InvariantCulture,
                 $"'{raw.Path}' {color.ToHex()} has {actual:0.00}:1 against {against.ToHex()}, below the {ratio}:1 it requires."));
+    }
+
+    // The step "steps" (default 1; negative is lighter) past the step that "after" resolved to, on the same ramp.
+    private int StepAfter(RawToken raw, string type, string? aliasOf, JsonNode after, JsonNode? stepsNode)
+    {
+        var afterPath = Alias(after) ?? throw new DesignTokenException($"'{raw.Path}': \"after\" must name a token as {{an.alias}}.");
+        if (type != TokenTypes.Color || aliasOf is null || _raw[aliasOf].DerivedFrom is not { } source)
+        {
+            throw new DesignTokenException($"'{raw.Path}': \"after\" needs a $value that is an alias of a ramp step, such as {{brand.500}}.");
+        }
+
+        var steps = 1;
+        if (stepsNode is not null && (stepsNode is not JsonValue number || !number.TryGetValue(out steps)))
+        {
+            throw new DesignTokenException($"'{raw.Path}': \"steps\" must be a whole number.");
+        }
+
+        var picked = Resolve(afterPath);
+        if (picked.AliasOf is not { } pickedStep || !_raw.TryGetValue(pickedStep, out var pickedRaw) || pickedRaw.DerivedFrom != source)
+        {
+            throw new DesignTokenException($"'{raw.Path}': \"after\" '{afterPath}' is not a step of the '{source}' ramp.");
+        }
+
+        var index = ColorRamp.Steps.ToList().IndexOf(pickedRaw.Step) + steps;
+        return index >= 0 && index < ColorRamp.Steps.Count
+            ? ColorRamp.Steps[index]
+            : throw new DesignTokenException(string.Create(CultureInfo.InvariantCulture,
+                $"'{raw.Path}': {steps} step(s) past '{afterPath}' ({pickedRaw.Step}) is outside the '{source}' ramp."));
     }
 
     private TokenColor AgainstColor(JsonNode? against, string from)

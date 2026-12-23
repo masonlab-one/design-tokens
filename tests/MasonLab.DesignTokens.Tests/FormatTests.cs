@@ -66,6 +66,31 @@ public class FormatTests
     }
 
     [Fact]
+    public void Css_blocks_take_their_own_prefix_and_media_query()
+    {
+        var css = Render("""
+            { "format": "css", "path": "t.css", "prefix": "app", "useVariables": true, "blocks": [
+              { "selector": ":root", "include": "color.brand", "prefix": "p" },
+              { "selector": ":root", "include": "color.link" },
+              { "media": "(prefers-color-scheme: dark)", "include": "dark", "strip": "dark" } ] }
+            """, """
+            { "color": { "$type": "color", "brand": { "$value": "#111111" }, "link": { "$value": "{color.brand}" } },
+              "dark": { "color": { "brand": { "$type": "color", "$value": "#eeeeee" } } } }
+            """);
+
+        Assert.Contains(":root {\n  --p-color-brand: #111111;\n}\n\n:root {\n  --app-color-link: var(--p-color-brand);\n}\n\n", css, StringComparison.Ordinal);
+        Assert.Contains("@media (prefers-color-scheme: dark) {\n  :root {\n    --app-color-brand: #eeeeee;\n  }\n}\n", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Css_blocks_refuse_an_unknown_option()
+    {
+        var ex = Assert.Throws<DesignTokenException>(() => Render("""{ "format": "css", "path": "t.css", "blocks": [ { "selector": ":root", "media": "print", "colour": "x" } ] }"""));
+
+        Assert.Contains("block '@media print': unknown option \"colour\"", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Tailwind_writes_a_theme_block()
     {
         var css = Render("""{ "format": "tailwind", "path": "t.css", "include": ["color.brand", "radius"] }""");
@@ -131,6 +156,37 @@ public class FormatTests
         Assert.Contains("  static const FontWeight fontBold = FontWeight.w700;\n", dart, StringComparison.Ordinal);
         Assert.Contains("  static const Duration motionFast = Duration(microseconds: 150000);\n", dart, StringComparison.Ordinal);
         Assert.Contains("  static const List<String> fontBody = <String>['Noto Nastaliq Urdu', 'serif'];\n", dart, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Dart_lays_out_members_as_dart_format_does()
+    {
+        var dart = Render("""{ "format": "dart", "path": "t.dart", "className": "T" }""", """
+            { "color": { "$type": "color",
+                "surfaceContainerHighestVariantForDarkMode": { "$value": "#1e293bcc", "$description": "Raised panels." },
+                "old": { "$value": "#ff0000", "$deprecated": "Use color.surfaceContainerHighestVariantForDarkMode; this one goes away." } },
+              "font": { "body": { "$type": "fontFamily", "$value": ["Inter", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"] } },
+              "motion": { "averyveryveryveryveryverylongdurationname": { "$type": "duration", "$value": { "value": 250, "unit": "ms" } } } }
+            """);
+
+        Assert.Contains(
+            "abstract final class T {\n" +
+            "  /// Raised panels.\n" +
+            "  static const Color colorSurfaceContainerHighestVariantForDarkMode = Color(\n    0xCC1E293B,\n  );\n\n" +
+            "  @Deprecated(\n    'Use color.surfaceContainerHighestVariantForDarkMode; this one goes away.',\n  )\n" +
+            "  static const Color colorOld = Color(0xFFFF0000);\n\n" +
+            "  static const List<String> fontBody = <String>[\n    'Inter',\n    'Segoe UI',\n    'Roboto',\n    'Helvetica Neue',\n    'Arial',\n    'sans-serif',\n  ];\n\n" +
+            "  static const Duration motionAveryveryveryveryveryverylongdurationname =\n      Duration(microseconds: 250000);\n}\n",
+            dart, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Dart_breaks_after_the_type_when_the_name_is_too_long_for_one_line()
+    {
+        var name = new string('x', 70);
+        var dart = Render("""{ "format": "dart", "path": "t.dart" }""", $$"""{ "{{name}}": { "$type": "number", "$value": 1.5 } }""");
+
+        Assert.Contains($"  static const double\n  {name} = 1.5;\n", dart, StringComparison.Ordinal);
     }
 
     [Fact]

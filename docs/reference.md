@@ -67,7 +67,7 @@ Install `MasonLab.DesignTokens` to use the same engine from .NET code.
 
 - **One source of truth.** Every output is a pure function of the token files and the output's options.
 - **Deterministic files.** LF line endings, a final newline, no timestamps. Building unchanged tokens changes nothing,
-  which is what makes drift checks possible.
+  which is what makes drift checks possible. The `dart` output is already in `dart format` layout.
 - **Fail with a reason.** Every mistake in tokens or configuration names the file, token path or option, as one line
   and exit code 2.
 - **No runtime needed.** The release binaries are native and need no .NET installed.

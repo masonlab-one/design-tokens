@@ -28,54 +28,90 @@ internal static class CssFormat
         return scss.ToString();
     }
 
+    private static readonly string[] BlockKeys = ["selector", "media", "prefix", "include", "exclude", "strip"];
+
     private static string Blocks(TokenSet tokens, OutputSpec spec, string defaultSelector)
     {
-        var blocks = new List<(string Selector, TokenFilter Filter)>();
+        var blocks = new List<CssBlock>();
         if (spec.Options.TryGetProperty("blocks", out var list))
         {
             foreach (var block in list.EnumerateArray())
             {
-                var selector = block.TryGetProperty("selector", out var s) && s.ValueKind == JsonValueKind.String
-                    ? s.GetString()!
-                    : throw new DesignTokenException($"Output '{spec.Path}': every block needs a \"selector\".");
-                blocks.Add((selector, BuildConfig.Filter(block, $"Output '{spec.Path}' block '{selector}'")));
+                var media = BlockText(block, "media", spec);
+                var selector = BlockText(block, "selector", spec) ?? media switch
+                {
+                    null => throw new DesignTokenException($"Output '{spec.Path}': every block needs a \"selector\" (or a \"media\" query)."),
+                    _ => defaultSelector,
+                };
+                var where = media is null ? $"Output '{spec.Path}' block '{selector}'" : $"Output '{spec.Path}' block '@media {media}'";
+                if (block.EnumerateObject().Select(p => p.Name).FirstOrDefault(name => !BlockKeys.Contains(name)) is { } unknown)
+                {
+                    throw new DesignTokenException($"{where}: unknown option \"{unknown}\" (options: {string.Join(", ", BlockKeys)}).");
+                }
+
+                blocks.Add(new(selector, media, BlockText(block, "prefix", spec) ?? spec.Text("prefix"), BuildConfig.Filter(block, where)));
             }
         }
         else
         {
-            blocks.Add((spec.Text("selector") ?? defaultSelector, spec.Filter));
+            blocks.Add(new(spec.Text("selector") ?? defaultSelector, null, spec.Text("prefix"), spec.Filter));
         }
 
-        // A token emitted in its own block or in :root can be referred to with var().
-        var names = new Dictionary<string, (string Selector, string Name)>(StringComparer.Ordinal);
-        foreach (var (selector, filter) in blocks)
+        // A token emitted in its own block or in a plain :root block can be referred to with var().
+        var names = new Dictionary<string, (CssBlock Block, string Name)>(StringComparer.Ordinal);
+        foreach (var block in blocks)
         {
-            foreach (var token in tokens.Where(filter.Includes))
+            foreach (var token in tokens.Where(block.Filter.Includes))
             {
-                names.TryAdd(token.Path, (selector, Variable(spec, filter.Name(token))));
+                names.TryAdd(token.Path, (block, Variable(block.Prefix, block.Filter.Name(token))));
             }
         }
 
         var useVariables = spec.Flag("useVariables");
         var css = new StringBuilder();
         Comment(css, spec, null);
-        foreach (var (selector, filter) in blocks)
+        foreach (var block in blocks)
         {
-            css.Append(CultureInfo.InvariantCulture, $"\n{selector} {{\n");
-            foreach (var token in tokens.Where(filter.Includes))
+            var indent = block.Media is null ? string.Empty : "  ";
+            css.Append('\n');
+            if (block.Media is not null)
+            {
+                css.Append(CultureInfo.InvariantCulture, $"@media {block.Media} {{\n");
+            }
+            css.Append(CultureInfo.InvariantCulture, $"{indent}{block.Selector} {{\n");
+            foreach (var token in tokens.Where(block.Filter.Includes))
             {
                 var value = useVariables && token.AliasOf is { } target && names.TryGetValue(target, out var to)
-                    && (to.Selector == selector || to.Selector == ":root")
+                    && (to.Block == block || (to.Block.Selector == ":root" && to.Block.Media is null))
                     ? $"var({to.Name})"
                     : CssValues.Of(token, spec);
-                css.Append(CultureInfo.InvariantCulture, $"  {Variable(spec, filter.Name(token))}: {value};\n");
+                css.Append(CultureInfo.InvariantCulture, $"{indent}  {Variable(block.Prefix, block.Filter.Name(token))}: {value};\n");
             }
-            css.Append("}\n");
+            css.Append(indent).Append("}\n");
+            if (block.Media is not null)
+            {
+                css.Append("}\n");
+            }
         }
         return css.ToString();
     }
 
-    private static string Variable(OutputSpec spec, IReadOnlyList<string> name) => "--" + Names.Kebab(Prefixed(spec, name));
+    private static string? BlockText(JsonElement block, string name, OutputSpec spec)
+    {
+        if (!block.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : throw new DesignTokenException($"Output '{spec.Path}': a block's \"{name}\" must be a string.");
+    }
+
+    private static string Variable(string? prefix, IReadOnlyList<string> name) =>
+        "--" + Names.Kebab(prefix is { Length: > 0 } ? name.Prepend(prefix) : name);
+
+    private sealed record CssBlock(string Selector, string? Media, string? Prefix, TokenFilter Filter);
 
     private static IEnumerable<string> Prefixed(OutputSpec spec, IReadOnlyList<string> name) =>
         spec.Text("prefix") is { Length: > 0 } prefix ? name.Prepend(prefix) : name;

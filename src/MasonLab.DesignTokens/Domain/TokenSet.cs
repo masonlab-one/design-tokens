@@ -10,7 +10,7 @@ namespace MasonLab.DesignTokens.Domain;
 /// </summary>
 public sealed class TokenSet : IReadOnlyList<DesignToken>
 {
-    /// <summary>The <c>$extensions</c> key this library reads: <c>{ "ramp": true }</c>, <c>"minContrast"</c> and <c>"against"</c>.</summary>
+    /// <summary>The <c>$extensions</c> key this library reads: <c>{ "ramp": true }</c>, <c>"minContrast"</c>, <c>"against"</c>, <c>"after"</c> and <c>"steps"</c>.</summary>
     public const string ExtensionKey = "one.masonlab.tokens";
 
     private readonly IReadOnlyList<DesignToken> _tokens;

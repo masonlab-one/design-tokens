@@ -1,5 +1,5 @@
 name: docs-sync
-# Asks docs.masonlab.one to rebuild when the docs or the README change on main, or when the release workflow has
+# Asks docs.masonlab.one to rebuild when the docs or the README change on main, or when a release workflow has
 # finished (so the download page sees the uploaded binaries), so the site does not wait for its nightly build.
 # Needs the SITE_DISPATCH_TOKEN secret (a token that may trigger workflows in masonlab-one/masonlab-one.github.io);
 # without it this job only warns. A failed release run still rebuilds the site: one failed channel (macOS, say) does not
@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths: ['docs/**', 'README.md']
   workflow_run:
-    workflows: [release]
+    workflows: [release, release-macos]
     types: [completed]
   workflow_dispatch:
 

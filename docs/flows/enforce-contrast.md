@@ -82,6 +82,56 @@ flowchart TD
 - The ratio is WCAG 2's: `(L1 + 0.05) / (L2 + 0.05)` with relative luminance from sRGB (`ColorContrast.Ratio`).
 - Use 4.5 for body text, 3 for large text, icons and chart series.
 
+## Relative picks: `after` and `steps`
+
+States such as hover and active should keep their distance from the color they belong to. When `minContrast` moves the
+button to step 700, a hover written as `{color.brand.600}` would end up lighter than the button. `after` names the token
+to follow and `steps` how far past it to go:
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "brand": { "$value": "#60a5fa", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+    "onBrand": { "$value": "#ffffff" },
+    "button": {
+      "$value": "{color.brand.500}",
+      "$extensions": { "one.masonlab.tokens": { "minContrast": 4.5, "against": "{color.onBrand}" } }
+    },
+    "buttonHover": {
+      "$value": "{color.brand.500}",
+      "$extensions": { "one.masonlab.tokens": { "after": "{color.button}", "steps": 1 } }
+    },
+    "buttonActive": {
+      "$value": "{color.brand.500}",
+      "$extensions": { "one.masonlab.tokens": { "after": "{color.button}", "steps": 2 } }
+    }
+  }
+}
+```
+
+```css
+--color-button: var(--color-brand-700);
+--color-button-hover: var(--color-brand-800);
+--color-button-active: var(--color-brand-900);
+```
+
+```mermaid
+flowchart TD
+    S(["token with after"]) --> A{"value is an alias of a ramp step,<br/>and 'after' ended on a step of the same ramp?"}
+    A -->|no| E1(["error: names the token"])
+    A -->|yes| P["start = that step + steps<br/>(positive toward 950, negative toward 50)"]
+    P --> R{"inside 50-950?"}
+    R -->|no| E2(["error: outside the ramp"])
+    R -->|yes| MC{"minContrast set too?"}
+    MC -->|no| USE(["token becomes the start step"])
+    MC -->|yes| W["walk from the start step as above"]
+```
+
+- `$value` must alias a step of the same ramp as the token `after` names; the step in it is replaced.
+- `steps` is a whole number and defaults to 1. `"steps"` without `"after"` is an error.
+- With `minContrast`, the contrast search starts at the placed step instead of the aliased one.
+
 ## Checking by hand
 
 ```text

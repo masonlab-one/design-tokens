@@ -93,6 +93,57 @@ public class TokenSetTests
     }
 
     [Fact]
+    public void After_places_a_pick_steps_past_another_pick_of_the_same_ramp()
+    {
+        var tokens = TokenSet.Parse("""
+            { "c": { "$type": "color",
+                "green": { "$value": "#10b981", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+                "base": { "$value": "{c.green.500}", "$extensions": { "one.masonlab.tokens": { "minContrast": 4.5, "against": "#ffffff" } } },
+                "hover": { "$value": "{c.green.500}", "$extensions": { "one.masonlab.tokens": { "after": "{c.base}" } } },
+                "active": { "$value": "{c.green.500}", "$extensions": { "one.masonlab.tokens": { "after": "{c.base}", "steps": 2 } } },
+                "soft": { "$value": "{c.green.500}", "$extensions": { "one.masonlab.tokens": { "after": "{c.base}", "steps": -2 } } } } }
+            """);
+
+        Assert.Equal("c.green.700", tokens["c.base"].AliasOf);
+        Assert.Equal("c.green.800", tokens["c.hover"].AliasOf);
+        Assert.Equal("c.green.900", tokens["c.active"].AliasOf);
+        Assert.Equal("c.green.500", tokens["c.soft"].AliasOf);
+        Assert.Equal(tokens["c.green.800"].GetColor().ToHex(), tokens["c.hover"].GetColor().ToHex());
+    }
+
+    [Fact]
+    public void After_with_minContrast_searches_from_the_placed_step()
+    {
+        var tokens = TokenSet.Parse("""
+            { "c": { "$type": "color",
+                "green": { "$value": "#10b981", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+                "base": { "$value": "{c.green.500}" },
+                "label": { "$value": "{c.green.500}", "$extensions": { "one.masonlab.tokens": { "after": "{c.base}", "steps": -4, "minContrast": 4.5, "against": "#ffffff" } } } } }
+            """);
+
+        Assert.Equal("c.green.700", tokens["c.label"].AliasOf);
+    }
+
+    [Theory]
+    [InlineData("\"after\": \"{c.base}\", \"steps\": 6", "6 step(s) past 'c.base' (500) is outside the 'c.green' ramp")]
+    [InlineData("\"after\": \"{c.other}\"", "\"after\" 'c.other' is not a step of the 'c.green' ramp")]
+    [InlineData("\"steps\": 1", "\"steps\" needs \"after\"")]
+    [InlineData("\"after\": \"{c.base}\", \"steps\": 1.5", "\"steps\" must be a whole number")]
+    public void After_names_what_is_wrong(string settings, string message)
+    {
+        var ex = Assert.Throws<DesignTokenException>(() => TokenSet.Parse($$"""
+            { "c": { "$type": "color",
+                "green": { "$value": "#10b981", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+                "red": { "$value": "#ef4444", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+                "base": { "$value": "{c.green.500}" },
+                "other": { "$value": "{c.red.500}" },
+                "hover": { "$value": "{c.green.500}", "$extensions": { "one.masonlab.tokens": { {{settings}} } } } } }
+            """));
+
+        Assert.Contains(message, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MinContrast_fails_a_plain_color_below_the_ratio()
     {
         var ex = Assert.Throws<DesignTokenException>(() => TokenSet.Parse("""

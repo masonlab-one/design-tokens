@@ -1,5 +1,5 @@
 # Builds one native AOT binary of the design-tokens tool, smoke-tests it and uploads the archive as artifact bin-<rid>.
-# Called by release.yml, once per runtime.
+# Called by release.yml and release-macos.yml, once per runtime.
 name: build-binary
 
 on:

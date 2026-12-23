@@ -164,6 +164,48 @@ package with the same API, name its package in `module`:
 
 writes `import { definePreset } from '@scope/fork-themes';` and `import Aura from '@scope/fork-themes/aura';`.
 
+Three more `primeuix` options cover what a multi-platform app sets beyond the primary color:
+
+- `surface`: a token path whose children are the steps `0`, `50` ... `950` (a group, or a ramp). They go to
+  `semantic.colorScheme.light.surface`; the same path under `darkPrefix` (`dark.surface`) goes to `dark.surface`. Give
+  `{ "light": "neutral", "dark": "neutralDark" }` to name both.
+- `chartSeries`: a group of colors, such as `chart.1` to `chart.6`. They become `--p-chart-series-1` and so on, per
+  scheme, through the preset's `extend.colorScheme`; the dark group under `darkPrefix` is used when it exists.
+- `presetExtend`: any JSON object, written as a third argument of `definePreset`, which merges it over the rest.
+
+```json
+{
+  "format": "primeuix",
+  "path": "src/theme/preset.ts",
+  "surface": "surface",
+  "chartSeries": "chart",
+  "presetExtend": { "components": { "button": { "root": { "borderRadius": "{border.radius.xl}" } } } }
+}
+```
+
+```ts
+export const Preset = definePreset(Aura, {
+  semantic: {
+    // primary ramp ...
+    colorScheme: {
+      light: {
+        surface: { 0: '#ffffff', 50: '#f8fafc', /* ... */ 950: '#020617' },
+        primary: { /* ... */ },
+      },
+      dark: { /* surface and primary from dark.* */ },
+    },
+  },
+  extend: {
+    colorScheme: {
+      light: { chart: { series: { 1: '#2563eb', 2: '#16a34a' } } },
+      dark: { chart: { series: { 1: '#93c5fd', 2: '#4ade80' } } },
+    },
+  },
+}, {
+  components: { button: { root: { borderRadius: '{border.radius.xl}' } } },
+});
+```
+
 Where a library derives shades with its own algorithm (Fluent UI, Material 3 containers), the generated values are a
 close approximation.
 

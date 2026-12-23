@@ -1,16 +1,16 @@
 name: release
 # Runs when a version tag (v0.1.0, v1.2.3-rc.1) is pushed on main. The tests and the Windows and Linux builds run first.
 # Then the `nuget` environment asks for approval, once for the whole release, and nothing is published anywhere before
-# NuGet succeeds. macOS builds alongside and joins when it is done; nothing else waits for it:
+# NuGet succeeds. macOS is not part of this run: the last job starts release-macos.yml, which has its own result.
 # - nuget:    the library and the `dotnet tool` to nuget.org (Trusted Publishing: no stored API key).
-# - binaries: native AOT builds of `design-tokens` for Windows, macOS and Linux (glibc and musl), x64 and arm64.
+# - binaries: native AOT builds of `design-tokens` for Windows and Linux (glibc and musl), x64 and arm64.
 # - linux:    .deb, .rpm and .apk packages of those binaries.
 # - image:    ghcr.io/masonlab-one/design-tokens (linux/amd64 and linux/arm64).
 # - assets:   Windows and Linux archives, packages, SHA256SUMS, the Scoop manifest, winget manifests and the AUR
 #             PKGBUILD on the GitHub release.
 # - linux-repo, aur, channels: the signed apt/dnf repository, the AUR package and Scoop/winget, each once its secret
 #             exists.
-# - macos, homebrew: the macOS archives, their checksums and the Homebrew formula on the GitHub release, then the tap.
+# - macos:    starts release-macos.yml, which adds the macOS archives and Homebrew.
 on:
   push:
     tags: ['v*']
@@ -49,7 +49,6 @@ jobs:
           if-no-files-found: error
 
   binaries:
-    # Linux and Windows. The Linux packages need only these, so they do not wait for macOS.
     needs: verify
     strategy:
       fail-fast: true
@@ -69,22 +68,6 @@ jobs:
       rid: ${{ matrix.rid }}
       os: ${{ matrix.os }}
       image: ${{ matrix.image || '' }}
-      version: ${{ needs.verify.outputs.version }}
-
-  binaries-macos:
-    # Hosted macOS runners, arm64 above all, can queue for a long time, so only the `macos` and `homebrew` jobs
-    # wait for these.
-    needs: verify
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - { rid: osx-x64, os: macos-26-intel }
-          - { rid: osx-arm64, os: macos-26 }
-    uses: ./.github/workflows/build-binary.yml
-    with:
-      rid: ${{ matrix.rid }}
-      os: ${{ matrix.os }}
       version: ${{ needs.verify.outputs.version }}
 
   linux:
@@ -141,8 +124,8 @@ jobs:
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   issues:
-    # Closes the issues fixed in this release as soon as NuGet has it, without waiting for macOS. If this fails, the
-    # issues workflow closes them when the whole run has finished, so it never fails the release.
+    # Closes the issues fixed in this release as soon as NuGet has it, without waiting for the channels. If this
+    # fails, the issues workflow closes them when the whole run has finished, so it never fails the release.
     needs: nuget
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -207,7 +190,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          # Not the NuGet packages (artifact "packages"), which go to nuget.org only, nor macOS, which the `macos` job adds.
+          # Not the NuGet packages (artifact "packages"), which go to nuget.org only, nor macOS, which release-macos.yml adds.
           pattern: '{bin-linux-*,bin-win-*,linux-packages}'
           path: dist
           merge-multiple: true
@@ -361,54 +344,13 @@ jobs:
           token: ${{ secrets.WINGET_TOKEN }}
 
   macos:
-    # Adds the macOS archives, their checksums and the Homebrew formula to the GitHub release once the macOS builds are
-    # done. If one of those fails, only this job and `homebrew` are skipped; "Re-run failed jobs" picks them up.
-    needs: [verify, binaries-macos, assets]
+    # Only starts the macOS release and does not wait for it: hosted macOS runners can queue for a long time or never
+    # come. It needs `assets`, because it adds its files to that GitHub release.
+    needs: assets
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-      GH_TOKEN: ${{ github.token }}
+      actions: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          # The formula also covers Linux with Homebrew, so it needs the two glibc archives' checksums.
-          pattern: '{bin-osx-*,bin-linux-x64,bin-linux-arm64}'
-          path: dist
-          merge-multiple: true
-      - name: Homebrew formula and checksums
-        run: |
-          python3 packaging/render-channels.py "$VERSION" dist channels homebrew
-          mkdir -p upload
-          cp dist/*-osx-*.tar.gz channels/design-tokens.rb upload/
-          gh release download "v$VERSION" --pattern SHA256SUMS --output SHA256SUMS.release
-          # Drop the lines a previous attempt of this job added, so a re-run does not list a file twice.
-          { grep -vE -- '-osx-|design-tokens\.rb$' SHA256SUMS.release; (cd upload && sha256sum *); } | sort -k2 > SHA256SUMS
-          mv SHA256SUMS upload/
-      - name: Add to the GitHub release
-        run: gh release upload "v$VERSION" upload/* --clobber
-
-  homebrew:
-    # Publishes the formula from `macos` to the Homebrew tap, with the same CHANNELS_TOKEN as `channels`.
-    needs: [verify, macos]
-    if: ${{ !contains(needs.verify.outputs.version, '-') }}
-    runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ needs.verify.outputs.version }}
-      CHANNELS_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
-    steps:
-      - if: env.CHANNELS_TOKEN == ''
-        run: echo "::notice::CHANNELS_TOKEN is not set; Homebrew was not updated."
-      - if: env.CHANNELS_TOKEN != ''
-        name: Homebrew tap
-        run: |
-          git clone --depth 1 "https://x-access-token:$CHANNELS_TOKEN@github.com/masonlab-one/homebrew-tap.git" homebrew-tap
-          mkdir -p homebrew-tap/Formula
-          curl -fsSL "https://github.com/masonlab-one/design-tokens/releases/download/v$VERSION/design-tokens.rb" -o homebrew-tap/Formula/design-tokens.rb
-          git -C homebrew-tap add -A
-          if ! git -C homebrew-tap diff --cached --quiet; then
-            git -C homebrew-tap -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -m "design-tokens $VERSION"
-            git -C homebrew-tap push
-          fi
+      - run: gh workflow run release-macos.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

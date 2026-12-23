@@ -82,6 +82,53 @@ public class ThemeFormatTests
     }
 
     [Fact]
+    public void A_primeuix_preset_takes_surface_ramps_and_chart_series_per_scheme()
+    {
+        var tokens = Tokens.Replace("\"radius\":", """
+            "surface": { "$type": "color", "0": { "$value": "#ffffff" }, "50": { "$value": "#f8fafc" }, "950": { "$value": "#020617" } },
+            "chart": { "$type": "color", "1": { "$value": "#2563eb" }, "2": { "$value": "#16a34a" } },
+            "night": { "surface": { "$type": "color", "0": { "$value": "#000000" }, "950": { "$value": "#fafafa" } },
+                       "chart": { "$type": "color", "1": { "$value": "#93c5fd" } } },
+            "radius":
+            """, StringComparison.Ordinal);
+        var preset = Render("""
+            { "format": "primeuix", "path": "p.ts", "darkPrefix": "night", "surface": "surface", "chartSeries": "chart" }
+            """, tokens);
+
+        Assert.Contains("      light: {\n        surface: {\n          0: '#ffffff',\n          50: '#f8fafc',\n          950: '#020617',\n        },\n        primary: {\n", preset, StringComparison.Ordinal);
+        Assert.Contains("      dark: {\n        surface: {\n          0: '#000000',\n          950: '#fafafa',\n        },\n", preset, StringComparison.Ordinal);
+        Assert.Contains(
+            "  extend: {\n    colorScheme: {\n      light: {\n        chart: {\n          series: {\n            1: '#2563eb',\n            2: '#16a34a',\n          },\n        },\n      },\n" +
+            "      dark: {\n        chart: {\n          series: {\n            1: '#93c5fd',\n          },\n        },\n      },\n    },\n  },\n});\n",
+            preset, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_primeuix_preset_extend_is_merged_as_a_third_argument()
+    {
+        var preset = Render("""
+            { "format": "primeuix", "path": "p.ts",
+              "presetExtend": { "components": { "button": { "root": { "borderRadius": "{border.radius.xl}" } } }, "semantic": { "focus-ring": { "width": "2px" } } } }
+            """);
+
+        Assert.Contains(
+            "}, {\n  components: {\n    button: {\n      root: {\n        borderRadius: '{border.radius.xl}',\n      },\n    },\n  },\n" +
+            "  semantic: {\n    'focus-ring': {\n      width: '2px',\n    },\n  },\n});\n",
+            preset, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"surface\": \"color.brand.nothing\"", "\"surface\" 'color.brand.nothing' has no color steps")]
+    [InlineData("\"chartSeries\": 3", "\"chartSeries\" is a token path or")]
+    [InlineData("\"presetExtend\": []", "\"presetExtend\" must be a JSON object")]
+    public void A_primeuix_option_names_what_is_wrong(string option, string message)
+    {
+        var ex = Assert.Throws<DesignTokenException>(() => Render($$"""{ "format": "primeuix", "path": "p.ts", {{option}} }"""));
+
+        Assert.Contains(message, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Light_neutrals_never_reach_the_dark_scheme()
     {
         var tokens = Tokens.Replace("\"dark\": { \"color\": { \"$type\": \"color\", \"surface\": { \"$value\": \"#18181b\" }, \"text\": { \"$value\": \"#fafafa\" } } },", string.Empty, StringComparison.Ordinal);

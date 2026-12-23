@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using MasonLab.DesignTokens.Domain;
 using MasonLab.DesignTokens.SharedKernel;
 
@@ -214,6 +215,9 @@ internal static class ScriptThemeFormats
         var ts = Header(spec);
         ts.Append(CultureInfo.InvariantCulture, $"import {{ definePreset }} from {Q(module)};\n");
         ts.Append(CultureInfo.InvariantCulture, $"import {basePreset} from {Q(module + "/" + preset)};\n\n");
+        var darkPrefix = spec.Text("darkPrefix") ?? "dark";
+        var (lightSurface, darkSurface) = PrimeSurfaces(tokens, spec, darkPrefix);
+        var (lightSeries, darkSeries) = PrimeSeries(tokens, spec, darkPrefix);
         ts.Append(CultureInfo.InvariantCulture, $"export const {spec.Text("name") ?? "Preset"} = definePreset({basePreset}, {{\n");
         if (l.Measure("radius") is { } radius)
         {
@@ -227,13 +231,17 @@ internal static class ScriptThemeFormats
         ts.Append("    },\n    colorScheme: {\n");
         static string Color(ThemeRoles.Scheme s) => s.StepOf(s.Primary) is { } step ? Q($"{{primary.{step}}}") : Q(s.Primary.ToHex());
         var lightStep = l.StepOf(l.Primary) ?? 500;
-        ts.Append("      light: {\n        primary: {\n");
+        ts.Append("      light: {\n");
+        PrimeGroup(ts, "surface", lightSurface);
+        ts.Append("        primary: {\n");
         ts.Append(CultureInfo.InvariantCulture, $"          color: {Color(l)},\n");
         ts.Append(CultureInfo.InvariantCulture, $"          contrastColor: {Q(l.ContentOf("onPrimary", "primary").ToHex())},\n");
         ts.Append(CultureInfo.InvariantCulture, $"          hoverColor: {Q($"{{primary.{Math.Min(lightStep + 100, 900)}}}")},\n");
         ts.Append(CultureInfo.InvariantCulture, $"          activeColor: {Q($"{{primary.{Math.Min(lightStep + 200, 950)}}}")},\n");
-        ts.Append("        },\n      },\n");
-        ts.Append("      dark: {\n        primary: {\n");
+        ts.Append("        },\n");
+        ts.Append("      },\n      dark: {\n");
+        PrimeGroup(ts, "surface", darkSurface);
+        ts.Append("        primary: {\n");
         if (roles.HasDark && d.Primary != l.Primary)
         {
             var darkStep = d.StepOf(d.Primary) ?? 400;
@@ -247,8 +255,153 @@ internal static class ScriptThemeFormats
             ts.Append("          color: '{primary.400}',\n          contrastColor: '{surface.900}',\n");
             ts.Append("          hoverColor: '{primary.300}',\n          activeColor: '{primary.200}',\n");
         }
-        ts.Append("        },\n      },\n    },\n  },\n});\n");
+        ts.Append("        },\n      },\n    },\n  },\n");
+        if (lightSeries.Count > 0)
+        {
+            // Tokens PrimeUIX doesn't define go under "extend", which becomes --p-chart-series-* per scheme.
+            ts.Append("  extend: {\n    colorScheme: {\n      light: {\n");
+            PrimeChart(ts, lightSeries);
+            ts.Append("      },\n      dark: {\n");
+            PrimeChart(ts, darkSeries);
+            ts.Append("      },\n    },\n  },\n");
+        }
+        ts.Append('}');
+        if (spec.Options.TryGetProperty("presetExtend", out var extend))
+        {
+            if (extend.ValueKind != JsonValueKind.Object)
+            {
+                throw new DesignTokenException($"Output '{spec.Path}': primeuix \"presetExtend\" must be a JSON object.");
+            }
+            ts.Append(", ");
+            Literal(ts, extend, string.Empty);
+        }
+        ts.Append(");\n");
         return ts.ToString();
+    }
+
+    private static readonly int[] SurfaceSteps = [0, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+    // "surface": a group (or ramp) path with steps 0 and 50-950; the dark one is under darkPrefix unless named.
+    private static (List<(string Key, string Hex)> Light, List<(string Key, string Hex)> Dark) PrimeSurfaces(
+        TokenSet tokens, OutputSpec spec, string darkPrefix)
+    {
+        var (lightPath, darkPath) = PrimePaths(spec, "surface", darkPrefix);
+        if (lightPath is null)
+        {
+            return ([], []);
+        }
+
+        List<(string, string)> Steps(string path) =>
+            [.. SurfaceSteps
+                .Select(step => tokens.TryGet(string.Create(CultureInfo.InvariantCulture, $"{path}.{step}"), out var token) && token.Type == TokenTypes.Color
+                    ? (step.ToString(CultureInfo.InvariantCulture), token.GetColor().ToHex())
+                    : default)
+                .Where(entry => entry.Item1 is not null)];
+        var light = Steps(lightPath);
+        if (light.Count == 0)
+        {
+            throw new DesignTokenException($"Output '{spec.Path}': primeuix \"surface\" '{lightPath}' has no color steps (0, 50 ... 950).");
+        }
+        return (light, darkPath is null ? [] : Steps(darkPath));
+    }
+
+    // "chartSeries": a group of colors, written as chart.series.<name> in each scheme (the dark group, if any).
+    private static (List<(string Key, string Hex)> Light, List<(string Key, string Hex)> Dark) PrimeSeries(
+        TokenSet tokens, OutputSpec spec, string darkPrefix)
+    {
+        var (lightPath, darkPath) = PrimePaths(spec, "chartSeries", darkPrefix);
+        if (lightPath is null)
+        {
+            return ([], []);
+        }
+
+        List<(string, string)> Series(string path) =>
+            [.. tokens
+                .Where(t => t.Type == TokenTypes.Color && t.Path.StartsWith(path + ".", StringComparison.Ordinal)
+                    && !t.Path.AsSpan(path.Length + 1).Contains('.'))
+                .Select(t => (t.Path[(path.Length + 1)..], t.GetColor().ToHex()))];
+        var light = Series(lightPath);
+        if (light.Count == 0)
+        {
+            throw new DesignTokenException($"Output '{spec.Path}': primeuix \"chartSeries\" '{lightPath}' has no color tokens.");
+        }
+        var dark = darkPath is null ? [] : Series(darkPath);
+        return (light, dark.Count > 0 ? dark : light);
+    }
+
+    // A path, or { "light": path, "dark": path }; a plain path looks for its dark twin under darkPrefix.
+    private static (string? Light, string? Dark) PrimePaths(OutputSpec spec, string option, string darkPrefix)
+    {
+        if (!spec.Options.TryGetProperty(option, out var value))
+        {
+            return (null, null);
+        }
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var path = value.GetString()!.Trim('{', '}');
+            return (path, $"{darkPrefix}.{path}");
+        }
+        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("light", out var light) && light.ValueKind == JsonValueKind.String)
+        {
+            var dark = value.TryGetProperty("dark", out var named) && named.ValueKind == JsonValueKind.String ? named.GetString()!.Trim('{', '}') : null;
+            return (light.GetString()!.Trim('{', '}'), dark);
+        }
+        throw new DesignTokenException($"Output '{spec.Path}': primeuix \"{option}\" is a token path or {{ \"light\": path, \"dark\": path }}.");
+    }
+
+    private static void PrimeGroup(StringBuilder ts, string name, List<(string Key, string Hex)> entries, string indent = "        ")
+    {
+        if (entries.Count == 0)
+        {
+            return;
+        }
+        ts.Append(CultureInfo.InvariantCulture, $"{indent}{name}: {{\n");
+        foreach (var (key, hex) in entries)
+        {
+            ts.Append(CultureInfo.InvariantCulture, $"{indent}  {Key(key)}: {Q(hex)},\n");
+        }
+        ts.Append(indent).Append("},\n");
+    }
+
+    private static void PrimeChart(StringBuilder ts, List<(string Key, string Hex)> series)
+    {
+        ts.Append("        chart: {\n");
+        PrimeGroup(ts, "series", series, "          ");
+        ts.Append("        },\n");
+    }
+
+    // JSON written as a TypeScript object literal, keys bare where they can be.
+    private static void Literal(StringBuilder ts, JsonElement value, string indent)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                ts.Append("{\n");
+                foreach (var property in value.EnumerateObject())
+                {
+                    ts.Append(indent).Append("  ").Append(Key(property.Name)).Append(": ");
+                    Literal(ts, property.Value, indent + "  ");
+                    ts.Append(",\n");
+                }
+                ts.Append(indent).Append('}');
+                break;
+            case JsonValueKind.Array:
+                ts.Append("[\n");
+                foreach (var item in value.EnumerateArray())
+                {
+                    ts.Append(indent).Append("  ");
+                    Literal(ts, item, indent + "  ");
+                    ts.Append(",\n");
+                }
+                ts.Append(indent).Append(']');
+                break;
+            case JsonValueKind.String:
+                ts.Append(Q(value.GetString()!));
+                break;
+            default:
+                ts.Append(value.GetRawText());
+                break;
+        }
     }
 
     /// <summary>Vuetify 3/4: light and dark <c>ThemeDefinition</c>s for <c>createVuetify({ theme: { themes } })</c>.</summary>

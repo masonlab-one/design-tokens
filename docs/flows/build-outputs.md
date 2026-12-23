@@ -164,6 +164,48 @@ flowchart LR
 
 Path patterns: `color` matches `color` and everything under it, `*` matches one part, `**` any number of parts.
 
+## CSS blocks
+
+A `css` output writes one block per entry of `blocks`. Each block selects its own tokens and can take its own
+`prefix`, and a `media` query wraps it in `@media`:
+
+```json
+{
+  "format": "css",
+  "path": "out/tokens.css",
+  "useVariables": true,
+  "blocks": [
+    { "selector": ":root", "include": "color.brand", "prefix": "p" },
+    { "selector": ":root", "include": "color", "exclude": "color.brand", "prefix": "app" },
+    { "media": "(prefers-color-scheme: dark)", "include": "dark", "strip": "dark", "prefix": "app" }
+  ]
+}
+```
+
+```css
+:root {
+  --p-color-brand: #60a5fa;
+  /* ... */
+  --p-color-brand-700: #4373af;
+}
+
+:root {
+  --app-color-on-brand: #ffffff;
+  --app-color-button: var(--p-color-brand-700);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --app-color-button: #93c5fd;
+  }
+}
+```
+
+- A block has `selector`, `media` or both; with only `media` the selector is `:root`.
+- A block's `prefix` replaces the output's `prefix`; `""` writes no prefix.
+- Block options are `selector`, `media`, `prefix`, `include`, `exclude` and `strip`; anything else is an error.
+- With `useVariables`, `var()` points at the target's name in its own block, so it follows that block's prefix.
+
 ## `generate` without a configuration
 
 ```mermaid
