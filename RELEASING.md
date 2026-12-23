@@ -30,6 +30,9 @@ flowchart TD
   Linux packages and the image, but not the apt/dnf repository, AUR, Homebrew, Scoop or winget.
 - **Optional jobs skip cleanly.** `linux-repo`, `aur`, `channels` and `homebrew` need their secrets (signing key, AUR key,
   channels token). Without them the job logs that it skipped and succeeds.
+- **winget needs its first version merged.** `channels` updates winget only once microsoft/winget-pkgs lists
+  `MasonLab.DesignTokens`. Until the first, hand-submitted version is merged, it skips winget with a warning and still
+  updates Scoop.
 - **One approval for the whole release.** The `nuget` environment asks for a maintainer's approval once the tests and
   the Windows and Linux builds pass. NuGet goes first, and every other channel waits for it to succeed. No API key is stored (trusted
   publishing trades the workflow's OIDC token for a short-lived key).
