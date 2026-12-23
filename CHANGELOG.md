@@ -7,7 +7,19 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+### Added
+- `"after"` and `"steps"` in `one.masonlab.tokens`: a ramp-step alias placed a number of steps past another token's
+  pick, so hover and active states keep their distance from a contrast-picked color. With `minContrast`, the search
+  starts there.
+- `css` blocks: a `media` query wraps a block in `@media`, and a block's own `prefix` replaces the output's, so
+  `--p-*` and `--app-*` can share one file.
+- `primeuix`: `surface` writes light and dark surface ramps, `chartSeries` writes chart colors as
+  `--p-chart-series-*` per scheme, and `presetExtend` merges any JSON into the preset.
+
 ### Changed
+- `dart`: the output is laid out as `dart format` lays it out (a blank line between members, long lines split), so
+  formatting it changes nothing.
+- `css`: a block with an unknown option is an error.
 - Release workflow: the `channels` job skips winget with a warning until the package is listed on winget, instead of
   failing the release.
 - Release workflow: macOS builds and the Homebrew update moved to a workflow of their own, `release-macos`, so a missing

@@ -94,6 +94,10 @@ design-tokens formats                                                         # 
   - when its value is an alias of a ramp step, the step moves along the ramp, away from the `against` color, until the
     WCAG contrast ratio is reached. The build fails if no step gets there.
   - otherwise the build fails when the color is below the ratio.
+- `"after"` (an alias of another token) with `"steps"` (default 1) on an alias of a ramp step: the token sits that many
+  steps past the step `after` ended on, toward 950 (negative steps go toward 50). A hover one step darker than a
+  contrast-picked button stays one step darker whichever step the button lands on. With `minContrast` as well, the
+  search starts from that step.
 
 Use 4.5 for text, 3 for large text, icons and chart series.
 
@@ -124,28 +128,32 @@ it.
 
 | Format | Writes | Options |
 | --- | --- | --- |
-| `css` | `--color-brand-500: #1f54c8;` in one or more selector blocks | `selector` (`:root`), `blocks`, `prefix`, `useVariables` |
+| `css` | `--color-brand-500: #1f54c8;` in one or more selector blocks | `selector` (`:root`), `blocks` (each: `selector` and/or `media`, `prefix`, `include`, `exclude`, `strip`), `prefix`, `useVariables` |
 | `tailwind` | the same in a Tailwind CSS v4 `@theme` block | as `css` |
 | `tailwind3` | a Tailwind CSS v3 `theme.extend` object (colors, borderRadius, spacing, fontSize, fontFamily, fontWeight, boxShadow, transitions) for `tailwind.config` | |
 | `scss` | `$color-brand-500: #1f54c8;` | `prefix` |
 | `csharp` | a static class per group: `DesignTokens.Color.Brand500`; numbers as `double`, font weights as `int`, durations as `TimeSpan`, the rest as CSS strings | `namespace` (required), `className`, `accessibility` |
 | `typescript` | an `as const` object and its type | `name` (`tokens`) |
 | `xaml` | a `ResourceDictionary`: `Color` plus `SolidColorBrush`, `CornerRadius` for radius groups, doubles, font families | `flavor`: `maui` (default), `wpf`, `winui`, `avalonia` |
-| `dart` | `Color`, `double` (rem × `remPixels`), `Duration`, `FontWeight` and font lists in one Flutter class | `className`, `remPixels` (16) |
+| `dart` | `Color`, `double` (rem × `remPixels`), `Duration`, `FontWeight` and font lists in one Flutter class, laid out as `dart format` lays it out | `className`, `remPixels` (16) |
 | `android` | `res/values` color resources (color tokens only) | |
 | `ios-colorset` | one asset-catalog `Contents.json` | `token` (required) |
 | `json` | the tokens as DTCG again, aliases resolved and ramps written out, for other tools | |
 
 Every output takes `include` and `exclude` (path patterns: `color` matches `color` and everything under it, `*` one part,
 `**` any number) and `strip` (drop leading name parts, so `dark.color.surface` writes `--color-surface` in a `.dark`
-block). With `useVariables`, an alias is written as `var(--target)` when the target is in the same block or in `:root`.
+block). With `useVariables`, an alias is written as `var(--target)` when the target is in the same block or in a plain
+`:root` block. A block's `prefix` replaces the output's, so `--p-*` and `--app-*` can share a file; a block with `media`
+is wrapped in `@media <query> { }`, its selector defaulting to `:root`, for example
+`{ "media": "(prefers-color-scheme: dark)", "include": "dark", "strip": "dark" }`.
 
 Composite tokens (shadow, border, transition, gradient, typography) are written as CSS text by the CSS-based formats,
 C# and TypeScript; `dart` and `android` ask you to exclude them. A gradient is written as its stops only, since DTCG
 leaves the direction to you.
 
 Outputs are LF-terminated and carry no timestamp, so building an unchanged source changes nothing. Leave generated
-files out of your formatters, or `check` will report them.
+files out of your formatters, or `check` will report them. The `dart` output already matches `dart format`, so
+formatting it changes nothing.
 
 ## Themes for UI libraries
 
@@ -160,7 +168,7 @@ These formats write a library's own theme from a handful of **roles** rather tha
 | `mui` | MUI `createTheme` with light and dark `colorSchemes`, shape and typography | `name` |
 | `antd` | Ant Design `lightTheme` and `darkTheme` (`ThemeConfig` with `darkAlgorithm`) | |
 | `chakra` | Chakra UI v3 `createSystem` with a brand palette and its semantic tokens (`colorPalette="brand"`) | `palette`, `name` |
-| `primeuix` | a PrimeNG / PrimeVue / PrimeReact preset: `definePreset` over Aura, Lara, Nora or Material | `preset`, `name`, `module` |
+| `primeuix` | a PrimeNG / PrimeVue / PrimeReact preset: `definePreset` over Aura, Lara, Nora or Material | `preset`, `name`, `module`, `surface`, `chartSeries`, `presetExtend` |
 | `vuetify` | Vuetify light and dark `ThemeDefinition`s | |
 | `fluent-react` | Fluent UI React v9 `BrandVariants` and light and dark themes | `module` |
 | `fluent-blazor` | Fluent UI Blazor `ThemeSettings` for `IThemeService.SetThemeAsync` | `namespace`, `className`, `exact`, `hueTorsion`, `vibrancy` |
