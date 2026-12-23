@@ -10,6 +10,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 ### Changed
 - Release workflow: the `channels` job skips winget with a warning until the package is listed on winget, instead of
   failing the release.
+- Release workflow: macOS builds and the Homebrew update moved to a workflow of their own, `release-macos`, so a missing
+  macOS runner no longer delays or fails a release.
 
 ## [0.2.0] - 2026-12-23
 

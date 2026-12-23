@@ -1,0 +1,91 @@
+name: release-macos
+# Adds macOS to a release that is already published: the archives, their checksums and the Homebrew formula on the
+# GitHub release, then the Homebrew tap. release.yml starts it on the release tag and does not wait for it, because hosted
+# macOS runners can queue for a long time or never come. If a run fails, use "Re-run failed jobs": nothing else is
+# published again.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Must run on a published release tag
+        run: |
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::Run this workflow on a release tag, not on $GITHUB_REF_NAME."; exit 1; }
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx SHA256SUMS \
+            || { echo "::error::The release $GITHUB_REF_NAME has no SHA256SUMS yet."; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  binaries:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: osx-x64, os: macos-26-intel }
+          - { rid: osx-arm64, os: macos-26 }
+    uses: ./.github/workflows/build-binary.yml
+    with:
+      rid: ${{ matrix.rid }}
+      os: ${{ matrix.os }}
+      version: ${{ needs.verify.outputs.version }}
+
+  macos:
+    needs: [verify, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-osx-*
+          path: dist
+          merge-multiple: true
+      - name: Homebrew formula and checksums
+        run: |
+          # The formula also covers Linux with Homebrew, so it needs the two glibc archives from the release.
+          gh release download "v$VERSION" --dir dist --pattern "design-tokens-$VERSION-linux-x64.tar.gz" \
+            --pattern "design-tokens-$VERSION-linux-arm64.tar.gz"
+          python3 packaging/render-channels.py "$VERSION" dist channels homebrew
+          mkdir -p upload
+          cp dist/*-osx-*.tar.gz channels/design-tokens.rb upload/
+          gh release download "v$VERSION" --pattern SHA256SUMS --output SHA256SUMS.release
+          # Drop the lines a previous attempt of this job added, so a re-run does not list a file twice.
+          { grep -vE -- '-osx-|design-tokens\.rb$' SHA256SUMS.release; (cd upload && sha256sum *); } | sort -k2 > SHA256SUMS
+          mv SHA256SUMS upload/
+      - name: Add to the GitHub release
+        run: gh release upload "v$VERSION" upload/* --clobber
+
+  homebrew:
+    # Publishes the formula from `macos` to the Homebrew tap, with the same CHANNELS_TOKEN as `channels` in release.yml.
+    needs: macos
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    env:
+      CHANNELS_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
+    steps:
+      - if: env.CHANNELS_TOKEN == ''
+        run: echo "::notice::CHANNELS_TOKEN is not set; Homebrew was not updated."
+      - if: env.CHANNELS_TOKEN != ''
+        name: Homebrew tap
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          git clone --depth 1 "https://x-access-token:$CHANNELS_TOKEN@github.com/masonlab-one/homebrew-tap.git" homebrew-tap
+          mkdir -p homebrew-tap/Formula
+          curl -fsSL "https://github.com/masonlab-one/design-tokens/releases/download/v$VERSION/design-tokens.rb" -o homebrew-tap/Formula/design-tokens.rb
+          git -C homebrew-tap add -A
+          if ! git -C homebrew-tap diff --cached --quiet; then
+            git -C homebrew-tap -c user.name=ahmersohail00 -c user.email=25718103+ahmersohail00@users.noreply.github.com commit -m "design-tokens $VERSION"
+            git -C homebrew-tap push
+          fi

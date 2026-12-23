@@ -2,7 +2,7 @@
 
 One tag publishes the NuGet packages, native binaries for eight platforms, Linux packages, a container image and the
 install channels. The tests and the Windows and Linux builds run first, then one approval releases to all of them. macOS
-joins when its builds are done.
+follows in a run of its own.
 
 ## Flow
 
@@ -10,7 +10,6 @@ joins when its builds are done.
 flowchart TD
     T(["Maintainer creates release vX.Y.Z on main"]) --> V["verify<br/>tag on main, changelog, dotnet test,<br/>pack both packages"]
     V --> B["binaries (6 runners)<br/>linux x64/arm64 (glibc and musl),<br/>win x64/arm64:<br/>Native AOT publish, archive"]
-    V --> BM["binaries-macos (2 runners)<br/>osx x64/arm64:<br/>Native AOT publish, archive"]
     B --> L["linux<br/>deb, rpm, apk with nfpm"]
     L --> N["nuget<br/>environment 'nuget' approval<br/>for the whole release,<br/>trusted publishing push"]
     N --> IS["issues<br/>comment the version on the fixed<br/>issues and close them"]
@@ -19,9 +18,11 @@ flowchart TD
     N --> LR["linux-repo (stable only)<br/>signed apt and dnf repository<br/>on GitHub Pages"]
     A --> CH["channels (stable only)<br/>Scoop bucket, winget manifest"]
     A --> AUR["aur (stable only)<br/>design-tokens-bin"]
-    A --> M["macos<br/>add macOS files, checksums and<br/>formula to the GitHub release"]
-    BM --> M
-    M --> HB["homebrew (stable only)<br/>Homebrew tap"]
+    A -. "starts, does not wait" .-> BM
+    subgraph release-macos
+        BM["binaries (2 runners)<br/>osx x64/arm64:<br/>Native AOT publish, archive"] --> M["macos<br/>add macOS files, checksums and<br/>formula to the GitHub release"]
+        M --> HB["homebrew (stable only)<br/>Homebrew tap"]
+    end
 ```
 
 ## Rules
@@ -39,9 +40,10 @@ flowchart TD
   publishing trades the workflow's OIDC token for a short-lived key).
 - **After NuGet, channels fail on their own.** `image`, `assets` and `linux-repo` do not wait for each other; `aur` and
   `channels` need `assets`. If one fails, use "Re-run failed jobs": NuGet is not published again.
-- **Nothing waits for macOS.** Hosted macOS runners can queue for a long time. The approval and the other channels go
-  ahead; `macos` and `homebrew` run once the macOS builds are done. Until then the GitHub release has no macOS files and
-  Homebrew keeps the previous version. If a macOS build fails, the run is marked failed but the other channels are out.
+- **macOS is optional.** Hosted macOS runners can queue for a long time or never come, so the `release` run neither
+  waits for macOS nor fails because of it. Its `macos` job starts the `release-macos` workflow on the tag, which adds the
+  macOS files to the GitHub release and updates Homebrew. Until that run succeeds, the release has no macOS files and
+  Homebrew keeps the previous version. If it fails, use "Re-run failed jobs" on it, on any later day.
 - **Native builds.** glibc binaries build on Ubuntu 22.04 for wide compatibility; musl binaries build in the Alpine AOT
   SDK image. The tool keeps `InvariantGlobalization` on, so it needs no ICU on the target.
 - **Issues close once NuGet has the packages.** The `issues` job starts the `issues` workflow right after `nuget`, which
