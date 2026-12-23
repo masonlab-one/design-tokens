@@ -7,6 +7,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 - `"after"` and `"steps"` in `one.masonlab.tokens`: a ramp-step alias placed a number of steps past another token's
   pick, so hover and active states keep their distance from a contrast-picked color. With `minContrast`, the search
@@ -71,7 +73,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 - Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
   deterministic CI builds, package README and icon.
 
-[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/masonlab-one/design-tokens/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/masonlab-one/design-tokens/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/masonlab-one/design-tokens/releases/tag/v0.1.0
