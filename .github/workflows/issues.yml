@@ -12,6 +12,9 @@ on:
     workflows: [release]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      run:
+        description: ID of a release run that has published. Leave empty to label the issues that have no labels
 permissions: {}
 jobs:
   issue-bot:

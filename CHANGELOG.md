@@ -7,6 +7,10 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+### Changed
+- Release workflow: the `channels` job skips winget with a warning until the package is listed on winget, instead of
+  failing the release.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

@@ -140,6 +140,19 @@ jobs:
       - name: Push to nuget.org
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+  issues:
+    # Closes the issues fixed in this release as soon as NuGet has it, without waiting for macOS. If this fails, the
+    # issues workflow closes them when the whole run has finished, so it never fails the release.
+    needs: nuget
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run issues.yml --repo "$GITHUB_REPOSITORY" --ref main -f run="$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   image:
     needs: [verify, nuget]
     runs-on: ubuntu-latest
@@ -298,7 +311,7 @@ jobs:
     # masonlab-one/homebrew-tap and masonlab-one/scoop-bucket. The winget step also needs WINGET_TOKEN, a classic token
     # with public_repo: a fine-grained token cannot open the pull request on microsoft/winget-pkgs.
     # winget-releaser only updates a package winget already lists: the first version is submitted once by hand with the
-    # winget manifests attached to the release.
+    # winget manifests attached to the release. Until winget-pkgs has merged it, the winget step is skipped with a warning.
     needs: [verify, assets]
     if: ${{ !contains(needs.verify.outputs.version, '-') }}
     runs-on: ubuntu-latest
@@ -323,6 +336,21 @@ jobs:
       - if: env.WINGET_TOKEN == ''
         run: echo "::notice::WINGET_TOKEN is not set; winget was not updated."
       - if: env.WINGET_TOKEN != ''
+        id: winget-listed
+        name: Is the package on winget yet?
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $WINGET_TOKEN" \
+            https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/m/MasonLab/DesignTokens)
+          if [ "$status" = 200 ]; then
+            echo "listed=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" = 404 ]; then
+            echo "listed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::MasonLab.DesignTokens is not on winget yet (its first version waits for review); winget was not updated."
+          else
+            echo "::error::Checking winget-pkgs returned HTTP $status."
+            exit 1
+          fi
+      - if: env.WINGET_TOKEN != '' && steps.winget-listed.outputs.listed == 'true'
         name: winget (opens a pull request on microsoft/winget-pkgs)
         uses: vedantmgoyal9/winget-releaser@v2
         with:
