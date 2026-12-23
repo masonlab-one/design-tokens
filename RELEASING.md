@@ -40,6 +40,8 @@ flowchart TD
   Homebrew keeps the previous version. If a macOS build fails, the run is marked failed but the other channels are out.
 - **Native builds.** glibc binaries build on Ubuntu 22.04 for wide compatibility; musl binaries build in the Alpine AOT
   SDK image. The tool keeps `InvariantGlobalization` on, so it needs no ICU on the target.
+- **Issues close after the release.** When the run ends and the `nuget` job succeeded, the `issues` workflow comments the
+  version on every issue fixed in the tag and closes it.
 
 ## Before tagging
 
