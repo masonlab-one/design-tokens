@@ -160,7 +160,7 @@ These formats write a library's own theme from a handful of **roles** rather tha
 | `mui` | MUI `createTheme` with light and dark `colorSchemes`, shape and typography | `name` |
 | `antd` | Ant Design `lightTheme` and `darkTheme` (`ThemeConfig` with `darkAlgorithm`) | |
 | `chakra` | Chakra UI v3 `createSystem` with a brand palette and its semantic tokens (`colorPalette="brand"`) | `palette`, `name` |
-| `primeuix` | a PrimeNG / PrimeVue / PrimeReact preset: `definePreset` over Aura, Lara, Nora or Material | `preset`, `name` |
+| `primeuix` | a PrimeNG / PrimeVue / PrimeReact preset: `definePreset` over Aura, Lara, Nora or Material | `preset`, `name`, `module` |
 | `vuetify` | Vuetify light and dark `ThemeDefinition`s | |
 | `fluent-react` | Fluent UI React v9 `BrandVariants` and light and dark themes | `module` |
 | `fluent-blazor` | Fluent UI Blazor `ThemeSettings` for `IThemeService.SetThemeAsync` | `namespace`, `className`, `exact`, `hueTorsion`, `vibrancy` |

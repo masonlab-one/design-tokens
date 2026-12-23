@@ -7,6 +7,12 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+### Added
+- `primeuix`: a `module` option names the package the preset imports from (default `@primeuix/themes`), for a
+  PrimeNG-compatible theme package published under another name.
+
 ## [0.1.1] - 2026-12-16
 
 ### Changed
@@ -47,6 +53,7 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 - Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
   deterministic CI builds, package README and icon.
 
-[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/masonlab-one/design-tokens/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/masonlab-one/design-tokens/releases/tag/v0.1.0

@@ -34,7 +34,7 @@ internal static class BuildConfig
         new("mui", "Theme", "MUI createTheme with light and dark color schemes", "mui-theme.ts", ScriptThemeFormats.Mui, [.. Theme, "name"]),
         new("antd", "Theme", "Ant Design light and dark ThemeConfig", "antd-theme.ts", ScriptThemeFormats.Antd, Theme),
         new("chakra", "Theme", "Chakra UI v3 system with a brand color palette", "chakra-system.ts", ScriptThemeFormats.Chakra, [.. Theme, "name", "palette"]),
-        new("primeuix", "Theme", "PrimeNG / PrimeVue / PrimeReact preset (definePreset)", "prime-preset.ts", ScriptThemeFormats.PrimeUix, [.. Theme, "name", "preset"]),
+        new("primeuix", "Theme", "PrimeNG / PrimeVue / PrimeReact preset (definePreset)", "prime-preset.ts", ScriptThemeFormats.PrimeUix, [.. Theme, "name", "preset", "module"]),
         new("vuetify", "Theme", "Vuetify light and dark ThemeDefinition", "vuetify-themes.ts", ScriptThemeFormats.Vuetify, Theme),
         new("fluent-react", "Theme", "Fluent UI React v9 BrandVariants and light/dark themes", "fluent-theme.ts", ScriptThemeFormats.FluentReact, [.. Theme, "module"]),
         new("fluent-blazor", "Theme", "Fluent UI Blazor ThemeSettings (light and dark)", "FluentAppTheme.cs", DotnetThemeFormats.FluentBlazor, [.. Theme, .. CSharp, "exact", "hueTorsion", "vibrancy"]),

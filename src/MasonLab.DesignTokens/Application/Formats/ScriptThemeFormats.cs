@@ -195,7 +195,8 @@ internal static class ScriptThemeFormats
 
     /// <summary>
     /// PrimeUIX (PrimeNG 20+, PrimeVue 4, PrimeReact 11): a <c>definePreset</c> over Aura, Lara, Nora or Material with
-    /// the primary ramp, the primary color per scheme and the default radius.
+    /// the primary ramp, the primary color per scheme and the default radius. <c>module</c> names the package the
+    /// preset imports from (default <c>@primeuix/themes</c>), for a compatible theme package under another name.
     /// </summary>
     public static string PrimeUix(TokenSet tokens, OutputSpec spec)
     {
@@ -206,12 +207,13 @@ internal static class ScriptThemeFormats
             throw new DesignTokenException($"Output '{spec.Path}': primeuix \"preset\" is aura, lara, nora or material.");
         }
 
+        var module = spec.Text("module") ?? "@primeuix/themes";
         var basePreset = char.ToUpperInvariant(preset[0]) + preset[1..];
         var l = roles.Light;
         var d = roles.Dark;
         var ts = Header(spec);
-        ts.Append("import { definePreset } from '@primeuix/themes';\n");
-        ts.Append(CultureInfo.InvariantCulture, $"import {basePreset} from '@primeuix/themes/{preset}';\n\n");
+        ts.Append(CultureInfo.InvariantCulture, $"import {{ definePreset }} from {Q(module)};\n");
+        ts.Append(CultureInfo.InvariantCulture, $"import {basePreset} from {Q(module + "/" + preset)};\n\n");
         ts.Append(CultureInfo.InvariantCulture, $"export const {spec.Text("name") ?? "Preset"} = definePreset({basePreset}, {{\n");
         if (l.Measure("radius") is { } radius)
         {

@@ -72,6 +72,16 @@ public class ThemeFormatTests
     }
 
     [Fact]
+    public void A_primeuix_preset_imports_from_the_named_module()
+    {
+        var preset = Render("""{ "format": "primeuix", "path": "p.ts", "preset": "lara", "module": "@scope/fork-themes" }""");
+
+        Assert.Contains("import { definePreset } from '@scope/fork-themes';\n", preset, StringComparison.Ordinal);
+        Assert.Contains("import Lara from '@scope/fork-themes/lara';\n", preset, StringComparison.Ordinal);
+        Assert.DoesNotContain("@primeuix/themes", preset, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Light_neutrals_never_reach_the_dark_scheme()
     {
         var tokens = Tokens.Replace("\"dark\": { \"color\": { \"$type\": \"color\", \"surface\": { \"$value\": \"#18181b\" }, \"text\": { \"$value\": \"#fafafa\" } } },", string.Empty, StringComparison.Ordinal);

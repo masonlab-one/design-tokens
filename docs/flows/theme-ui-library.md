@@ -155,6 +155,15 @@ unknown role name is an error. `darkPrefix` changes `dark` to another prefix.
 | `fluent-blazor` | Fluent UI Blazor `ThemeSettings`. |
 | `mudblazor` | A MudBlazor `MudTheme`. |
 
+`primeuix` imports `definePreset` and the base preset from `@primeuix/themes`. For a PrimeNG fork or a rebuilt theme
+package with the same API, name its package in `module`:
+
+```json
+{ "format": "primeuix", "path": "src/theme/preset.ts", "preset": "aura", "module": "@scope/fork-themes" }
+```
+
+writes `import { definePreset } from '@scope/fork-themes';` and `import Aura from '@scope/fork-themes/aura';`.
+
 Where a library derives shades with its own algorithm (Fluent UI, Material 3 containers), the generated values are a
 close approximation.
 
