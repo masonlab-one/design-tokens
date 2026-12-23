@@ -7,6 +7,10 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+### Added
+- `primeuix`: a `module` option names the package the preset imports from (default `@primeuix/themes`), for a
+  PrimeNG-compatible theme package published under another name.
+
 ## [0.1.1] - 2026-12-16
 
 ### Changed
