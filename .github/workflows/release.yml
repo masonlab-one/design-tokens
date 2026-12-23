@@ -140,6 +140,19 @@ jobs:
       - name: Push to nuget.org
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+  issues:
+    # Closes the issues fixed in this release as soon as NuGet has it, without waiting for macOS. If this fails, the
+    # issues workflow closes them when the whole run has finished, so it never fails the release.
+    needs: nuget
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run issues.yml --repo "$GITHUB_REPOSITORY" --ref main -f run="$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   image:
     needs: [verify, nuget]
     runs-on: ubuntu-latest

@@ -13,6 +13,7 @@ flowchart TD
     V --> BM["binaries-macos (2 runners)<br/>osx x64/arm64:<br/>Native AOT publish, archive"]
     B --> L["linux<br/>deb, rpm, apk with nfpm"]
     L --> N["nuget<br/>environment 'nuget' approval<br/>for the whole release,<br/>trusted publishing push"]
+    N --> IS["issues<br/>comment the version on the fixed<br/>issues and close them"]
     N --> I["image<br/>ghcr.io/masonlab-one/design-tokens<br/>(musl binaries)"]
     N --> A["assets<br/>Windows and Linux files, SHA256SUMS,<br/>attach to the GitHub release"]
     N --> LR["linux-repo (stable only)<br/>signed apt and dnf repository<br/>on GitHub Pages"]
@@ -40,8 +41,9 @@ flowchart TD
   Homebrew keeps the previous version. If a macOS build fails, the run is marked failed but the other channels are out.
 - **Native builds.** glibc binaries build on Ubuntu 22.04 for wide compatibility; musl binaries build in the Alpine AOT
   SDK image. The tool keeps `InvariantGlobalization` on, so it needs no ICU on the target.
-- **Issues close after the release.** When the run ends and the `nuget` job succeeded, the `issues` workflow comments the
-  version on every issue fixed in the tag and closes it.
+- **Issues close once NuGet has the packages.** The `issues` job starts the `issues` workflow right after `nuget`, which
+  comments the version on every issue fixed in the tag and closes it. That workflow runs again when the whole run ends,
+  so a failed `issues` job needs no action.
 
 ## Before tagging
 
