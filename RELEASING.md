@@ -1,33 +1,43 @@
 # Releasing
 
 One tag publishes the NuGet packages, native binaries for eight platforms, Linux packages, a container image and the
-install channels. Every publishing job waits for the tag to pass the same checks.
+install channels. The tests and the Windows and Linux builds run first, then one approval releases to all of them. macOS
+joins when its builds are done.
 
 ## Flow
 
 ```mermaid
 flowchart TD
-    T(["Maintainer creates release vX.Y.Z on main"]) --> V["verify<br/>tag on main, version, dotnet test"]
-    V --> N["nuget<br/>environment 'nuget' approval,<br/>pack both packages, trusted publishing push"]
-    V --> B["binaries (8 runners)<br/>linux x64/arm64 (glibc and musl),<br/>osx x64/arm64, win x64/arm64:<br/>Native AOT publish, archive"]
+    T(["Maintainer creates release vX.Y.Z on main"]) --> V["verify<br/>tag on main, changelog, dotnet test,<br/>pack both packages"]
+    V --> B["binaries (6 runners)<br/>linux x64/arm64 (glibc and musl),<br/>win x64/arm64:<br/>Native AOT publish, archive"]
+    V --> BM["binaries-macos (2 runners)<br/>osx x64/arm64:<br/>Native AOT publish, archive"]
     B --> L["linux<br/>deb, rpm, apk with nfpm"]
-    B --> I["image<br/>ghcr.io/masonlab-one/design-tokens<br/>(musl binaries)"]
-    B --> A["assets<br/>SHA256SUMS, channel manifests,<br/>attach to the GitHub release"]
-    L --> A
-    L --> LR["linux-repo (stable only)<br/>signed apt and dnf repository<br/>on GitHub Pages"]
-    A --> CH["channels (stable only)<br/>Homebrew tap, Scoop bucket,<br/>winget manifest"]
+    L --> N["nuget<br/>environment 'nuget' approval<br/>for the whole release,<br/>trusted publishing push"]
+    N --> I["image<br/>ghcr.io/masonlab-one/design-tokens<br/>(musl binaries)"]
+    N --> A["assets<br/>Windows and Linux files, SHA256SUMS,<br/>attach to the GitHub release"]
+    N --> LR["linux-repo (stable only)<br/>signed apt and dnf repository<br/>on GitHub Pages"]
+    A --> CH["channels (stable only)<br/>Scoop bucket, winget manifest"]
     A --> AUR["aur (stable only)<br/>design-tokens-bin"]
+    A --> M["macos<br/>add macOS files, checksums and<br/>formula to the GitHub release"]
+    BM --> M
+    M --> HB["homebrew (stable only)<br/>Homebrew tap"]
 ```
 
 ## Rules
 
-- **Tag on `main` only.** `verify` fails for any other commit.
+- **Tag on `main` only.** `verify` fails for any other commit, and for a version with no section in `CHANGELOG.md`.
 - **Prereleases stay off the channels.** A version with `-` (such as `0.2.0-rc.1`) publishes NuGet packages, binaries,
   Linux packages and the image, but not the apt/dnf repository, AUR, Homebrew, Scoop or winget.
-- **Optional jobs skip cleanly.** `linux-repo`, `aur` and `channels` need their secrets (signing key, AUR key,
+- **Optional jobs skip cleanly.** `linux-repo`, `aur`, `channels` and `homebrew` need their secrets (signing key, AUR key,
   channels token). Without them the job logs that it skipped and succeeds.
-- **NuGet waits for a person.** The `nuget` environment requires a maintainer's approval; no API key is stored
-  (trusted publishing trades the workflow's OIDC token for a short-lived key).
+- **One approval for the whole release.** The `nuget` environment asks for a maintainer's approval once the tests and
+  the Windows and Linux builds pass. NuGet goes first, and every other channel waits for it to succeed. No API key is stored (trusted
+  publishing trades the workflow's OIDC token for a short-lived key).
+- **After NuGet, channels fail on their own.** `image`, `assets` and `linux-repo` do not wait for each other; `aur` and
+  `channels` need `assets`. If one fails, use "Re-run failed jobs": NuGet is not published again.
+- **Nothing waits for macOS.** Hosted macOS runners can queue for a long time. The approval and the other channels go
+  ahead; `macos` and `homebrew` run once the macOS builds are done. Until then the GitHub release has no macOS files and
+  Homebrew keeps the previous version. If a macOS build fails, the run is marked failed but the other channels are out.
 - **Native builds.** glibc binaries build on Ubuntu 22.04 for wide compatibility; musl binaries build in the Alpine AOT
   SDK image. The tool keeps `InvariantGlobalization` on, so it needs no ICU on the target.
 
