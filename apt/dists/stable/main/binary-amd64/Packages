@@ -40,3 +40,17 @@ Priority: optional
 Homepage: https://github.com/masonlab-one/design-tokens
 Description: Generate CSS, Tailwind, Bootstrap, MUI, Chakra, PrimeNG, Fluent, MudBlazor and other themes and code from W3C design tokens.
 
+Package: design-tokens
+Version: 0.4.0
+Architecture: amd64
+Maintainer: MasonLab <masonlab-one@users.noreply.github.com>
+Installed-Size: 5644
+Filename: pool/main/design-tokens_0.4.0_amd64.deb
+Size: 2711194
+MD5sum: c8f1b43fa7d4ca04ef030892b62094da
+SHA1: 659f1e93d4d993413e7a6cfd1475da9628cede52
+SHA256: e164a237f4c224f655d87d74b4348466dfa7706f65e211e2f67d9ac30fb7e55c
+Priority: optional
+Homepage: https://github.com/masonlab-one/design-tokens
+Description: Generate CSS, Tailwind, Bootstrap, MUI, Chakra, PrimeNG, Fluent, MudBlazor and other themes and code from W3C design tokens.
+
