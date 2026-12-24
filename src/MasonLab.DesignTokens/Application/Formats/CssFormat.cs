@@ -57,13 +57,18 @@ internal static class CssFormat
             blocks.Add(new(spec.Text("selector") ?? defaultSelector, null, spec.Text("prefix"), spec.Filter));
         }
 
-        // A token emitted in its own block or in a plain :root block can be referred to with var().
-        var names = new Dictionary<string, (CssBlock Block, string Name)>(StringComparer.Ordinal);
+        // A token can be referred to with var() where it is set under the same selector and media query (in any block),
+        // or in a plain :root block.
+        var names = new Dictionary<string, List<(CssBlock Block, string Name)>>(StringComparer.Ordinal);
         foreach (var block in blocks)
         {
             foreach (var token in tokens.Where(block.Filter.Includes))
             {
-                names.TryAdd(token.Path, (block, Variable(block.Prefix, block.Filter.Name(token))));
+                if (!names.TryGetValue(token.Path, out var places))
+                {
+                    names[token.Path] = places = [];
+                }
+                places.Add((block, Variable(block.Prefix, block.Filter.Name(token))));
             }
         }
 
@@ -81,9 +86,8 @@ internal static class CssFormat
             css.Append(CultureInfo.InvariantCulture, $"{indent}{block.Selector} {{\n");
             foreach (var token in tokens.Where(block.Filter.Includes))
             {
-                var value = useVariables && token.AliasOf is { } target && names.TryGetValue(target, out var to)
-                    && (to.Block == block || (to.Block.Selector == ":root" && to.Block.Media is null))
-                    ? $"var({to.Name})"
+                var value = useVariables && token.AliasOf is { } target && Reachable(names, target, block) is { } name
+                    ? $"var({name})"
                     : CssValues.Of(token, spec);
                 css.Append(CultureInfo.InvariantCulture, $"{indent}  {Variable(block.Prefix, block.Filter.Name(token))}: {value};\n");
             }
@@ -94,6 +98,21 @@ internal static class CssFormat
             }
         }
         return css.ToString();
+    }
+
+    private static string? Reachable(Dictionary<string, List<(CssBlock Block, string Name)>> names, string target, CssBlock from)
+    {
+        if (!names.TryGetValue(target, out var places))
+        {
+            return null;
+        }
+
+        var match = places.FirstOrDefault(p => p.Block.Selector == from.Selector && p.Block.Media == from.Media);
+        if (match.Name is null)
+        {
+            match = places.FirstOrDefault(p => p.Block.Selector == ":root" && p.Block.Media is null);
+        }
+        return match.Name;
     }
 
     private static string? BlockText(JsonElement block, string name, OutputSpec spec)

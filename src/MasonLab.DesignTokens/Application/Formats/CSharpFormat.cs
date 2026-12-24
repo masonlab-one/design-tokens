@@ -27,17 +27,34 @@ internal static class CSharpFormat
         cs.Append(CultureInfo.InvariantCulture, $"namespace {ns};\n\n");
         cs.Append("/// <summary>Design tokens.</summary>\n");
         cs.Append(CultureInfo.InvariantCulture, $"{access} static class {className}\n{{\n");
-        Members(cs, TokenTree.Of(spec.Select(tokens), spec.Filter.Name), className, spec, 1);
+        var listed = ChildNameGroups(spec);
+        var tree = TokenTree.Of(spec.Select(tokens), spec.Filter.Name);
+        Members(cs, tree, className, spec, 1, string.Empty, listed);
+        if (listed.FirstOrDefault(path => Find(tree, path) is null) is { } missing)
+        {
+            throw new DesignTokenException($"Output '{spec.Path}': \"childNames\" names '{missing}', which is not a group in this output.");
+        }
         cs.Append("}\n");
         return cs.ToString();
     }
 
-    private static void Members(StringBuilder cs, TokenTree tree, string owner, OutputSpec spec, int depth)
+    private static void Members(StringBuilder cs, TokenTree tree, string owner, OutputSpec spec, int depth, string path, HashSet<string> listed)
     {
         var indent = new string(' ', depth * 4);
         var used = new Dictionary<string, string>(StringComparer.Ordinal);
         var classes = tree.Groups.Select(g => Names.Pascal([g.Name])).ToHashSet(StringComparer.Ordinal);
         var first = true;
+        if (listed.Contains(path))
+        {
+            // The child names as written in the tokens, so an app can list what a group holds.
+            var children = tree.Tokens.Select(t => t.Name).Concat(tree.Groups.Select(g => g.Name))
+                .Where(n => !n.StartsWith('$')).Distinct(StringComparer.Ordinal);
+            Claim(used, "Names", path + ".(childNames)", owner);
+            cs.Append(CultureInfo.InvariantCulture, $"{indent}/// <summary>The names of the {path} group's children.</summary>\n");
+            cs.Append(CultureInfo.InvariantCulture,
+                $"{indent}public static readonly global::System.Collections.Generic.IReadOnlyList<string> Names = new[] {{ {string.Join(", ", children.Select(Literal))} }};\n");
+            first = false;
+        }
         foreach (var (name, token) in tree.Tokens)
         {
             var member = Names.Pascal([name]);
@@ -67,9 +84,43 @@ internal static class CSharpFormat
                 Member(cs, indent + "    ", "Default", root, spec);
                 cs.Append(child.Tokens.Count + child.Groups.Count > 0 ? "\n" : string.Empty);
             }
-            Members(cs, child, type, spec, depth + 1);
+            Members(cs, child, type, spec, depth + 1, path.Length == 0 ? name : $"{path}.{name}", listed);
             cs.Append(CultureInfo.InvariantCulture, $"{indent}}}\n");
         }
+    }
+
+    // "childNames": group paths, as this output names them (after "strip"), that also get a Names list.
+    private static HashSet<string> ChildNameGroups(OutputSpec spec)
+    {
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        if (!spec.Options.TryGetProperty("childNames", out var value))
+        {
+            return listed;
+        }
+        var items = value.ValueKind == System.Text.Json.JsonValueKind.Array ? value.EnumerateArray().ToList() : [value];
+        foreach (var item in items)
+        {
+            if (item.ValueKind != System.Text.Json.JsonValueKind.String || item.GetString() is not { Length: > 0 } path)
+            {
+                throw new DesignTokenException($"Output '{spec.Path}': \"childNames\" is a group path or a list of them.");
+            }
+            listed.Add(path.Trim('{', '}'));
+        }
+        return listed;
+    }
+
+    private static TokenTree? Find(TokenTree tree, string path)
+    {
+        var node = tree;
+        foreach (var part in path.Split('.'))
+        {
+            node = node.Groups.FirstOrDefault(g => g.Name == part).Child;
+            if (node is null)
+            {
+                return null;
+            }
+        }
+        return node;
     }
 
     private static void Claim(Dictionary<string, string> used, string member, string path, string owner)

@@ -204,7 +204,9 @@ A `css` output writes one block per entry of `blocks`. Each block selects its ow
 - A block has `selector`, `media` or both; with only `media` the selector is `:root`.
 - A block's `prefix` replaces the output's `prefix`; `""` writes no prefix.
 - Block options are `selector`, `media`, `prefix`, `include`, `exclude` and `strip`; anything else is an error.
-- With `useVariables`, `var()` points at the target's name in its own block, so it follows that block's prefix.
+- With `useVariables`, `var()` points at the target's name in the block that sets it, so it follows that block's
+  prefix. The target must be set under the same selector and media query (any block) or in a plain `:root` block;
+  otherwise the value is written out.
 
 ## `generate` without a configuration
 

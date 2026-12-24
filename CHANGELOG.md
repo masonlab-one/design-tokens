@@ -7,6 +7,20 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+### Added
+- Roles `primaryHover` and `primaryActive`, used by `primeuix`, `antd`, `bootstrap` (CSS mode), `fluent-react`, `mui`
+  and `mudblazor`. They are never carried from light to dark.
+- `roles.light` and `roles.dark` map roles for one scheme, so per-scheme picks made with `minContrast` and `after`
+  reach the themes as they are.
+- `csharp`: `childNames` gives the chosen groups a `Names` list of their children's names.
+
+### Fixed
+- `primeuix`: hover and active picks equal to a step of the primary ramp are written as `{primary.N}`; the dark scheme
+  uses its own primary even when it equals the light one, and refers to the written ramp.
+- Theme formats: a primary role that is itself a ramp step (`color.brand.600`) uses that ramp, not one computed from it.
+- `css` with `useVariables`: an alias whose target is set in another block with the same selector and media query is
+  written as `var()`, not as the literal value.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

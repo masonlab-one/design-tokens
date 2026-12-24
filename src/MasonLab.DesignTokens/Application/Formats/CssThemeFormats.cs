@@ -104,11 +104,13 @@ internal static class CssThemeFormats
         Prop(css, "--bs-btn-bg", l.Primary.ToHex());
         Prop(css, "--bs-btn-border-color", l.Primary.ToHex());
         Prop(css, "--bs-btn-hover-color", on);
-        Prop(css, "--bs-btn-hover-bg", l.Step(600).ToHex());
-        Prop(css, "--bs-btn-hover-border-color", l.Step(600).ToHex());
+        var hover = (l.Color("primaryHover") ?? l.Step(600)).ToHex();
+        Prop(css, "--bs-btn-hover-bg", hover);
+        Prop(css, "--bs-btn-hover-border-color", hover);
         Prop(css, "--bs-btn-active-color", on);
-        Prop(css, "--bs-btn-active-bg", l.Step(700).ToHex());
-        Prop(css, "--bs-btn-active-border-color", l.Step(700).ToHex());
+        var active = (l.Color("primaryActive") ?? l.Step(700)).ToHex();
+        Prop(css, "--bs-btn-active-bg", active);
+        Prop(css, "--bs-btn-active-border-color", active);
         Prop(css, "--bs-btn-disabled-color", on);
         Prop(css, "--bs-btn-disabled-bg", l.Primary.ToHex());
         Prop(css, "--bs-btn-disabled-border-color", l.Primary.ToHex());

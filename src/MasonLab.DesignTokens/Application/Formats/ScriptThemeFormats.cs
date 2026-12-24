@@ -50,7 +50,9 @@ internal static class ScriptThemeFormats
     private static void MuiPalette(StringBuilder ts, string scheme, ThemeRoles.Scheme s)
     {
         ts.Append(CultureInfo.InvariantCulture, $"    {scheme}: {{\n      palette: {{\n");
-        ts.Append(CultureInfo.InvariantCulture, $"        primary: {{ main: {Q(s.Primary.ToHex())}, contrastText: {Q(s.ContentOf("onPrimary", "primary").ToHex())} }},\n");
+        // MUI fills contained buttons with primary.dark on hover.
+        var hover = s.Hex("primaryHover") is { } dark ? $", dark: {Q(dark)}" : string.Empty;
+        ts.Append(CultureInfo.InvariantCulture, $"        primary: {{ main: {Q(s.Primary.ToHex())}{hover}, contrastText: {Q(s.ContentOf("onPrimary", "primary").ToHex())} }},\n");
         foreach (var (role, name) in new[] { ("secondary", "secondary"), ("danger", "error"), ("warning", "warning"), ("info", "info"), ("success", "success") })
         {
             if (s.Hex(role) is { } hex)
@@ -115,6 +117,8 @@ internal static class ScriptThemeFormats
         }
 
         Seed("colorPrimary", Q(s.Primary.ToHex()));
+        Seed("colorPrimaryHover", s.Hex("primaryHover") is { } hover ? Q(hover) : null);
+        Seed("colorPrimaryActive", s.Hex("primaryActive") is { } active ? Q(active) : null);
         Seed("colorSuccess", s.Hex("success") is { } success ? Q(success) : null);
         Seed("colorWarning", s.Hex("warning") is { } warning ? Q(warning) : null);
         Seed("colorError", s.Hex("danger") is { } error ? Q(error) : null);
@@ -229,33 +233,33 @@ internal static class ScriptThemeFormats
             ts.Append(CultureInfo.InvariantCulture, $"      {shade.Step}: {Q(shade.Color.ToHex())},\n");
         }
         ts.Append("    },\n    colorScheme: {\n");
-        static string Color(ThemeRoles.Scheme s) => s.StepOf(s.Primary) is { } step ? Q($"{{primary.{step}}}") : Q(s.Primary.ToHex());
+        // Picks equal to a step of the written ramp stay {primary.N}, so updatePreset on the ramp still moves them.
+        string Pick(TokenColor color) => color.IsOpaque && l.StepOf(color) is { } step ? Q($"{{primary.{step}}}") : Q(color.ToHex());
         var lightStep = l.StepOf(l.Primary) ?? 500;
+        var lightPrimary = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["color"] = Pick(l.Primary),
+            ["contrastColor"] = Q(l.ContentOf("onPrimary", "primary").ToHex()),
+            ["hoverColor"] = l.Color("primaryHover") is { } lightHover ? Pick(lightHover) : Q($"{{primary.{Math.Min(lightStep + 100, 900)}}}"),
+            ["activeColor"] = l.Color("primaryActive") is { } lightActive ? Pick(lightActive) : Q($"{{primary.{Math.Min(lightStep + 200, 950)}}}"),
+        };
+        var ownDark = roles.HasOwnDark("primary");
+        var darkStep = ownDark ? l.StepOf(d.Primary) ?? 400 : 400;
+        var darkPrimary = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["color"] = ownDark ? Pick(d.Primary) : "'{primary.400}'",
+            ["contrastColor"] = roles.HasOwnDark("onPrimary") || ownDark ? Q(d.ContentOf("onPrimary", "primary").ToHex()) : "'{surface.900}'",
+            ["hoverColor"] = d.Color("primaryHover") is { } darkHover ? Pick(darkHover) : Q($"{{primary.{Math.Max(darkStep - 100, 50)}}}"),
+            ["activeColor"] = d.Color("primaryActive") is { } darkActive ? Pick(darkActive) : Q($"{{primary.{Math.Max(darkStep - 200, 50)}}}"),
+        };
+
         ts.Append("      light: {\n");
         PrimeGroup(ts, "surface", lightSurface);
-        ts.Append("        primary: {\n");
-        ts.Append(CultureInfo.InvariantCulture, $"          color: {Color(l)},\n");
-        ts.Append(CultureInfo.InvariantCulture, $"          contrastColor: {Q(l.ContentOf("onPrimary", "primary").ToHex())},\n");
-        ts.Append(CultureInfo.InvariantCulture, $"          hoverColor: {Q($"{{primary.{Math.Min(lightStep + 100, 900)}}}")},\n");
-        ts.Append(CultureInfo.InvariantCulture, $"          activeColor: {Q($"{{primary.{Math.Min(lightStep + 200, 950)}}}")},\n");
-        ts.Append("        },\n");
+        PrimeGroup(ts, "primary", [.. lightPrimary.Select(p => (p.Key, p.Value))], quote: false);
         ts.Append("      },\n      dark: {\n");
         PrimeGroup(ts, "surface", darkSurface);
-        ts.Append("        primary: {\n");
-        if (roles.HasDark && d.Primary != l.Primary)
-        {
-            var darkStep = d.StepOf(d.Primary) ?? 400;
-            ts.Append(CultureInfo.InvariantCulture, $"          color: {Color(d)},\n");
-            ts.Append(CultureInfo.InvariantCulture, $"          contrastColor: {Q(d.ContentOf("onPrimary", "primary").ToHex())},\n");
-            ts.Append(CultureInfo.InvariantCulture, $"          hoverColor: {Q($"{{primary.{Math.Max(darkStep - 100, 50)}}}")},\n");
-            ts.Append(CultureInfo.InvariantCulture, $"          activeColor: {Q($"{{primary.{Math.Max(darkStep - 200, 50)}}}")},\n");
-        }
-        else
-        {
-            ts.Append("          color: '{primary.400}',\n          contrastColor: '{surface.900}',\n");
-            ts.Append("          hoverColor: '{primary.300}',\n          activeColor: '{primary.200}',\n");
-        }
-        ts.Append("        },\n      },\n    },\n  },\n");
+        PrimeGroup(ts, "primary", [.. darkPrimary.Select(p => (p.Key, p.Value))], quote: false);
+        ts.Append("      },\n    },\n  },\n");
         if (lightSeries.Count > 0)
         {
             // Tokens PrimeUIX doesn't define go under "extend", which becomes --p-chart-series-* per scheme.
@@ -349,7 +353,7 @@ internal static class ScriptThemeFormats
         throw new DesignTokenException($"Output '{spec.Path}': primeuix \"{option}\" is a token path or {{ \"light\": path, \"dark\": path }}.");
     }
 
-    private static void PrimeGroup(StringBuilder ts, string name, List<(string Key, string Hex)> entries, string indent = "        ")
+    private static void PrimeGroup(StringBuilder ts, string name, List<(string Key, string Hex)> entries, string indent = "        ", bool quote = true)
     {
         if (entries.Count == 0)
         {
@@ -358,7 +362,7 @@ internal static class ScriptThemeFormats
         ts.Append(CultureInfo.InvariantCulture, $"{indent}{name}: {{\n");
         foreach (var (key, hex) in entries)
         {
-            ts.Append(CultureInfo.InvariantCulture, $"{indent}  {Key(key)}: {Q(hex)},\n");
+            ts.Append(CultureInfo.InvariantCulture, $"{indent}  {Key(key)}: {(quote ? Q(hex) : hex)},\n");
         }
         ts.Append(indent).Append("},\n");
     }
@@ -480,6 +484,14 @@ internal static class ScriptThemeFormats
         foreach (var line in extra)
         {
             ts.Append(line);
+        }
+        if (s.Hex("primaryHover") is { } hover)
+        {
+            ts.Append(CultureInfo.InvariantCulture, $"  colorBrandBackgroundHover: {Q(hover)},\n");
+        }
+        if (s.Hex("primaryActive") is { } pressed)
+        {
+            ts.Append(CultureInfo.InvariantCulture, $"  colorBrandBackgroundPressed: {Q(pressed)},\n");
         }
         if (s.Hex("background") is { } bg)
         {

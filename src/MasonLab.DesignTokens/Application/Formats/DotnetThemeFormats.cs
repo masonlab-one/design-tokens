@@ -58,6 +58,7 @@ internal static class DotnetThemeFormats
 
         Set("Primary", s.Primary.ToHex());
         Set("PrimaryContrastText", s.ContentOf("onPrimary", "primary").ToHex());
+        Set("PrimaryDarken", s.Hex("primaryHover"));
         Set("Secondary", s.Hex("secondary"));
         Set("Success", s.Hex("success"));
         Set("Warning", s.Hex("warning"));
