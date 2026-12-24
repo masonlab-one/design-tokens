@@ -7,6 +7,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Added
 - Roles `primaryHover` and `primaryActive`, used by `primeuix`, `antd`, `bootstrap` (CSS mode), `fluent-react`, `mui`
   and `mudblazor`. They are never carried from light to dark.
@@ -87,7 +89,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 - Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
   deterministic CI builds, package README and icon.
 
-[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/masonlab-one/design-tokens/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/masonlab-one/design-tokens/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/masonlab-one/design-tokens/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...v0.1.1
