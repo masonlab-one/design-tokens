@@ -7,6 +7,22 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+### Added
+- Roles `primaryHover` and `primaryActive`, used by `primeuix`, `antd`, `bootstrap` (CSS mode), `fluent-react`, `mui`
+  and `mudblazor`. They are never carried from light to dark.
+- `roles.light` and `roles.dark` map roles for one scheme, so per-scheme picks made with `minContrast` and `after`
+  reach the themes as they are.
+- `csharp`: `childNames` gives the chosen groups a `Names` list of their children's names.
+
+### Fixed
+- `primeuix`: hover and active picks equal to a step of the primary ramp are written as `{primary.N}`; the dark scheme
+  uses its own primary even when it equals the light one, and refers to the written ramp.
+- Theme formats: a primary role that is itself a ramp step (`color.brand.600`) uses that ramp, not one computed from it.
+- `css` with `useVariables`: an alias whose target is set in another block with the same selector and media query is
+  written as `var()`, not as the literal value.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
@@ -73,7 +89,8 @@ in `PublicAPI.*.txt`) or to generated output needs a new major version.
 - Public API tracking (PublicApiAnalyzers), XML docs on every public member, Source Link, symbol packages (`.snupkg`),
   deterministic CI builds, package README and icon.
 
-[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/masonlab-one/design-tokens/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/masonlab-one/design-tokens/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/masonlab-one/design-tokens/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/masonlab-one/design-tokens/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/masonlab-one/design-tokens/compare/v0.1.0...v0.1.1

@@ -132,7 +132,7 @@ it.
 | `tailwind` | the same in a Tailwind CSS v4 `@theme` block | as `css` |
 | `tailwind3` | a Tailwind CSS v3 `theme.extend` object (colors, borderRadius, spacing, fontSize, fontFamily, fontWeight, boxShadow, transitions) for `tailwind.config` | |
 | `scss` | `$color-brand-500: #1f54c8;` | `prefix` |
-| `csharp` | a static class per group: `DesignTokens.Color.Brand500`; numbers as `double`, font weights as `int`, durations as `TimeSpan`, the rest as CSS strings | `namespace` (required), `className`, `accessibility` |
+| `csharp` | a static class per group: `DesignTokens.Color.Brand500`; numbers as `double`, font weights as `int`, durations as `TimeSpan`, the rest as CSS strings | `namespace` (required), `className`, `accessibility`, `childNames` (groups that also get a `Names` list of their children) |
 | `typescript` | an `as const` object and its type | `name` (`tokens`) |
 | `xaml` | a `ResourceDictionary`: `Color` plus `SolidColorBrush`, `CornerRadius` for radius groups, doubles, font families | `flavor`: `maui` (default), `wpf`, `winui`, `avalonia` |
 | `dart` | `Color`, `double` (rem × `remPixels`), `Duration`, `FontWeight` and font lists in one Flutter class, laid out as `dart format` lays it out | `className`, `remPixels` (16) |
@@ -142,9 +142,10 @@ it.
 
 Every output takes `include` and `exclude` (path patterns: `color` matches `color` and everything under it, `*` one part,
 `**` any number) and `strip` (drop leading name parts, so `dark.color.surface` writes `--color-surface` in a `.dark`
-block). With `useVariables`, an alias is written as `var(--target)` when the target is in the same block or in a plain
-`:root` block. A block's `prefix` replaces the output's, so `--p-*` and `--app-*` can share a file; a block with `media`
-is wrapped in `@media <query> { }`, its selector defaulting to `:root`, for example
+block). With `useVariables`, an alias is written as `var(--target)` when the target is set under the same selector
+and media query (in any block) or in a plain `:root` block. A block's `prefix` replaces the output's, so `--p-*` and
+`--app-*` can share a file; a block with `media` is wrapped in `@media <query> { }`, its selector defaulting to
+`:root`, for example
 `{ "media": "(prefers-color-scheme: dark)", "include": "dark", "strip": "dark" }`.
 
 Composite tokens (shadow, border, transition, gradient, typography) are written as CSS text by the CSS-based formats,
@@ -180,6 +181,7 @@ Each role is looked for at a few conventional paths, first match wins:
 | --- | --- |
 | `primary` (required) | `color.primary`, `color.brand`, `color.accent` |
 | `onPrimary` | `color.onPrimary`, `color.onBrand`, ... (else black or white, whichever reads better) |
+| `primaryHover`, `primaryActive` | `color.primaryHover`, `color.primaryActive` (and synonyms) |
 | `secondary`, `success`, `warning`, `info` | `color.<role>` |
 | `danger` | `color.danger`, `color.error`, `color.destructive` |
 | `background`, `surface` | `color.background`, `color.surface` |
@@ -190,7 +192,9 @@ Each role is looked for at a few conventional paths, first match wins:
 `design-tokens formats` prints the full list. The dark scheme reads the same paths under `dark.` (`dark.color.surface`).
 Brand and status colors carry over to the dark scheme when there is no dark token; neutrals (background, surface, text,
 border) do not, so the library keeps its own dark defaults. Map a role anywhere with `"roles": { "primary":
-"color.button" }` on the output or `--role primary=color.button` on the command line.
+"color.button" }` on the output or `--role primary=color.button` on the command line, and per scheme with
+`"roles": { "light": { ... }, "dark": { ... } }`. `primaryHover` and `primaryActive` reach the libraries that have a
+slot for them (PrimeUIX, Ant Design, Bootstrap CSS, Fluent React, MUI, MudBlazor).
 
 Where a library derives shades itself (Fluent UI, Material 3 containers), the generated ramp is a close approximation
 rather than that library's own algorithm.

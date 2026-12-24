@@ -104,6 +104,74 @@ public class ThemeFormatTests
     }
 
     [Fact]
+    public void Per_scheme_roles_made_with_after_on_another_brand_stay_ramp_references()
+    {
+        var preset = Render("""
+            { "format": "primeuix", "path": "p.ts", "roles": {
+                "light": { "primary": "light.color", "primaryHover": "light.hoverColor", "primaryActive": "light.activeColor", "onPrimary": "light.contrastColor" },
+                "dark": { "primary": "night.color", "primaryHover": "night.hoverColor", "primaryActive": "night.activeColor" } } }
+            """, """
+            { "brand": { "$type": "color", "$value": "#10b981", "$extensions": { "one.masonlab.tokens": { "ramp": true } } },
+              "light": { "$type": "color",
+                "color": { "$value": "{brand.500}", "$extensions": { "one.masonlab.tokens": { "minContrast": 4.5, "against": "#ffffff" } } },
+                "hoverColor": { "$value": "{brand.500}", "$extensions": { "one.masonlab.tokens": { "after": "{light.color}" } } },
+                "activeColor": { "$value": "{brand.500}", "$extensions": { "one.masonlab.tokens": { "after": "{light.color}", "steps": 2 } } },
+                "contrastColor": { "$value": "#fefefe" } },
+              "night": { "$type": "color",
+                "color": { "$value": "{brand.400}" },
+                "hoverColor": { "$value": "{brand.500}", "$extensions": { "one.masonlab.tokens": { "after": "{night.color}", "steps": -1 } } },
+                "activeColor": { "$value": "{brand.500}", "$extensions": { "one.masonlab.tokens": { "after": "{night.color}", "steps": -2 } } } } }
+            """);
+
+        Assert.Contains("          color: '{primary.700}',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("          hoverColor: '{primary.800}',\n          activeColor: '{primary.900}',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("          contrastColor: '#fefefe',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("          color: '{primary.400}',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("      500: '#10b981',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("          hoverColor: '{primary.300}',\n          activeColor: '{primary.200}',\n", preset, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_dark_pick_equal_to_the_light_one_is_still_used()
+    {
+        var preset = Render("""
+            { "format": "primeuix", "path": "p.ts", "roles": { "light": { "primary": "color.brand.600" }, "dark": { "primary": "color.brand.600" } } }
+            """);
+
+        Assert.Contains("      dark: {\n        primary: {\n          color: '{primary.600}',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("          hoverColor: '{primary.500}',\n          activeColor: '{primary.400}',\n", preset, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hover_and_active_roles_reach_every_library_with_a_slot_for_them()
+    {
+        var tokens = Tokens.Replace("\"error\":", """
+            "primaryHover": { "$value": "#111111" }, "primaryActive": { "$value": "#222222" },
+            "error":
+            """, StringComparison.Ordinal);
+
+        Assert.Contains("    colorPrimaryHover: '#111111',\n    colorPrimaryActive: '#222222',\n", Render("""{ "format": "antd", "path": "a.ts" }""", tokens), StringComparison.Ordinal);
+        Assert.Contains("dark: '#111111'", Render("""{ "format": "mui", "path": "m.ts" }""", tokens), StringComparison.Ordinal);
+        Assert.Contains("  colorBrandBackgroundHover: '#111111',\n  colorBrandBackgroundPressed: '#222222',\n", Render("""{ "format": "fluent-react", "path": "f.ts" }""", tokens), StringComparison.Ordinal);
+        Assert.Contains("PrimaryDarken = \"#111111\"", Render("""{ "format": "mudblazor", "path": "M.cs", "namespace": "App" }""", tokens), StringComparison.Ordinal);
+        Assert.Contains("  --bs-btn-hover-bg: #111111;\n", Render("""{ "format": "bootstrap", "path": "b.css", "mode": "css" }""", tokens), StringComparison.Ordinal);
+        var preset = Render("""{ "format": "primeuix", "path": "p.ts" }""", tokens);
+        Assert.Contains("          hoverColor: '#111111',\n          activeColor: '#222222',\n", preset, StringComparison.Ordinal);
+        Assert.Contains("          hoverColor: '{primary.300}',\n", preset, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "dark": { "colour": "color.brand" } }""", "unknown role \"roles.dark.colour\"")]
+    [InlineData("""{ "light": { "primaryHover": "color.missing" } }""", "role \"light.primaryHover\" names 'color.missing', which is not a token")]
+    [InlineData("""{ "dark": "color.brand" }""", "\"roles.dark\" maps role names to token paths for the dark scheme")]
+    public void Per_scheme_roles_name_what_is_wrong(string roles, string message)
+    {
+        var ex = Assert.Throws<DesignTokenException>(() => Render($$"""{ "format": "primeuix", "path": "p.ts", "roles": {{roles}} }"""));
+
+        Assert.Contains(message, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_primeuix_preset_extend_is_merged_as_a_third_argument()
     {
         var preset = Render("""

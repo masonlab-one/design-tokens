@@ -119,6 +119,7 @@ sequenceDiagram
 | --- | --- |
 | `primary` (required) | `color.primary`, `color.brand`, `color.accent` |
 | `onPrimary` | `color.onPrimary`, `color.onBrand`, `color.primaryForeground`, `color.primaryContrast` |
+| `primaryHover`, `primaryActive` | `color.primaryHover`, `color.primary.hover`, `color.primaryActive`, and synonyms |
 | `secondary`, `success`, `warning`, `info` | `color.<role>` |
 | `danger` | `color.danger`, `color.error`, `color.destructive` |
 | `background`, `surface` | `color.background`, `color.surface` |
@@ -137,6 +138,62 @@ whichever has the higher contrast on the primary color.
 
 or `--role primary=color.button` with `generate`. A mapped role must name an existing token of the right type; an
 unknown role name is an error. `darkPrefix` changes `dark` to another prefix.
+
+### One scheme at a time
+
+The dark value of a role is normally the same path under `dark.`. When a project picks each scheme's colors itself,
+for example with `minContrast` and `after`, map them per scheme with `roles.light` and `roles.dark`. They win over the
+plain mapping for their scheme:
+
+```json
+{
+  "format": "primeuix",
+  "path": "src/theme/preset.ts",
+  "roles": {
+    "light": {
+      "primary": "scheme.light.primary.color",
+      "primaryHover": "scheme.light.primary.hoverColor",
+      "primaryActive": "scheme.light.primary.activeColor",
+      "onPrimary": "scheme.light.primary.contrastColor"
+    },
+    "dark": {
+      "primary": "scheme.dark.primary.color",
+      "primaryHover": "scheme.dark.primary.hoverColor",
+      "primaryActive": "scheme.dark.primary.activeColor",
+      "onPrimary": "scheme.dark.primary.contrastColor"
+    }
+  }
+}
+```
+
+```ts
+light: {
+  primary: {
+    color: '{primary.700}',
+    contrastColor: '#ffffff',
+    hoverColor: '{primary.800}',
+    activeColor: '{primary.900}',
+  },
+},
+dark: {
+  primary: {
+    color: '{primary.400}',
+    contrastColor: '#09090b',
+    hoverColor: '{primary.300}',
+    activeColor: '{primary.200}',
+  },
+},
+```
+
+- In `primeuix`, a pick equal to a step of the primary ramp is written as `{primary.N}`, so `updatePreset` on the ramp
+  still moves it. A dark pick is used even when it equals the light one.
+- `primaryHover` and `primaryActive` are never carried from light to dark: without a dark pick, each library works
+  out its own.
+- Libraries with a slot for them: `primeuix` (`hoverColor`, `activeColor`), `antd` (`colorPrimaryHover`,
+  `colorPrimaryActive`), `bootstrap` with `mode: "css"` (the primary button's hover and active colors), `fluent-react`
+  (`colorBrandBackgroundHover`, `colorBrandBackgroundPressed`), `mui` (`primary.dark`, its hover fill) and `mudblazor`
+  (`PrimaryDarken`). The others (shadcn, daisyUI, Material 3, Vuetify, Chakra, Fluent UI Blazor) work out hover states
+  themselves and leave these roles out.
 
 ## What each format writes
 
@@ -164,7 +221,7 @@ package with the same API, name its package in `module`:
 
 writes `import { definePreset } from '@scope/fork-themes';` and `import Aura from '@scope/fork-themes/aura';`.
 
-Three more `primeuix` options cover what a multi-platform app sets beyond the primary color:
+More `primeuix` options cover what a multi-platform app sets beyond the primary ramp:
 
 - `surface`: a token path whose children are the steps `0`, `50` ... `950` (a group, or a ramp). They go to
   `semantic.colorScheme.light.surface`; the same path under `darkPrefix` (`dark.surface`) goes to `dark.surface`. Give

@@ -22,6 +22,8 @@ internal sealed class ThemeRoles
     [
         new("primary", TokenTypes.Color, "The brand or accent color.", "color.primary", "color.brand", "color.accent"),
         new("onPrimary", TokenTypes.Color, "Text on primary fills.", "color.onPrimary", "color.onBrand", "color.primaryForeground", "color.primaryContrast"),
+        new("primaryHover", TokenTypes.Color, "Primary fills on hover.", "color.primaryHover", "color.primary.hover", "color.brandHover"),
+        new("primaryActive", TokenTypes.Color, "Primary fills while pressed.", "color.primaryActive", "color.primary.active", "color.primaryPressed", "color.brandActive"),
         new("secondary", TokenTypes.Color, "The second accent.", "color.secondary"),
         new("success", TokenTypes.Color, "Positive status.", "color.success", "color.positive"),
         new("warning", TokenTypes.Color, "Caution status.", "color.warning", "color.caution"),
@@ -40,27 +42,40 @@ internal sealed class ThemeRoles
 
     private static readonly HashSet<string> Neutral = new(StringComparer.Ordinal) { "background", "surface", "text", "textMuted", "border" };
 
+    // States picked for one scheme; the dark scheme works out its own rather than reuse the light picks.
+    private static readonly HashSet<string> PerScheme = new(StringComparer.Ordinal) { "primaryHover", "primaryActive" };
+
     private static readonly TokenColor White = new(255, 255, 255);
     private static readonly TokenColor Black = new(0, 0, 0);
 
-    private ThemeRoles(Scheme light, Scheme dark, bool hasDark)
+    private readonly HashSet<string> _ownDark;
+
+    private ThemeRoles(Scheme light, Scheme dark, HashSet<string> ownDark)
     {
         Light = light;
         Dark = dark;
-        HasDark = hasDark;
+        _ownDark = ownDark;
     }
 
     public Scheme Light { get; }
 
     public Scheme Dark { get; }
 
-    /// <summary>Whether any role has a token under the dark prefix.</summary>
-    public bool HasDark { get; }
+    /// <summary>Whether any role has a dark token of its own (under the dark prefix or in <c>roles.dark</c>).</summary>
+    public bool HasDark => _ownDark.Count > 0;
 
-    /// <summary>The roles for an output: its <c>roles</c> option first, then the conventional paths.</summary>
+    /// <summary>Whether <paramref name="role"/> has a dark token of its own rather than the light one carried over.</summary>
+    public bool HasOwnDark(string role) => _ownDark.Contains(role);
+
+    /// <summary>
+    /// The roles for an output: <c>roles.light</c> / <c>roles.dark</c> for one scheme, then <c>roles</c>, then the
+    /// conventional paths. A dark role without its own mapping is the light path's twin under the dark prefix.
+    /// </summary>
     public static ThemeRoles Resolve(TokenSet tokens, OutputSpec spec)
     {
         var mapped = new Dictionary<string, string>(StringComparer.Ordinal);
+        var lightMapped = new Dictionary<string, string>(StringComparer.Ordinal);
+        var darkMapped = new Dictionary<string, string>(StringComparer.Ordinal);
         if (spec.Options.TryGetProperty("roles", out var roles))
         {
             if (roles.ValueKind != JsonValueKind.Object)
@@ -69,58 +84,110 @@ internal sealed class ThemeRoles
             }
             foreach (var entry in roles.EnumerateObject())
             {
-                if (!All.Any(r => r.Name == entry.Name))
+                if (entry.Name is "light" or "dark")
                 {
-                    throw new DesignTokenException($"Output '{spec.Path}': unknown role \"{entry.Name}\" (roles: {string.Join(", ", All.Select(r => r.Name))}).");
+                    if (entry.Value.ValueKind != JsonValueKind.Object)
+                    {
+                        throw new DesignTokenException($"Output '{spec.Path}': \"roles.{entry.Name}\" maps role names to token paths for the {entry.Name} scheme.");
+                    }
+                    foreach (var scheme in entry.Value.EnumerateObject())
+                    {
+                        Map(entry.Name == "light" ? lightMapped : darkMapped, scheme, $"roles.{entry.Name}.");
+                    }
+                    continue;
                 }
-                mapped[entry.Name] = entry.Value.ValueKind == JsonValueKind.String
-                    ? entry.Value.GetString()!.Trim('{', '}')
-                    : throw new DesignTokenException($"Output '{spec.Path}': role \"{entry.Name}\" must name a token path.");
+                Map(mapped, entry, "");
             }
+        }
+
+        void Map(Dictionary<string, string> into, JsonProperty entry, string where)
+        {
+            if (!All.Any(r => r.Name == entry.Name))
+            {
+                throw new DesignTokenException($"Output '{spec.Path}': unknown role \"{where}{entry.Name}\" (roles: {string.Join(", ", All.Select(r => r.Name))}).");
+            }
+            into[entry.Name] = entry.Value.ValueKind == JsonValueKind.String
+                ? entry.Value.GetString()!.Trim('{', '}')
+                : throw new DesignTokenException($"Output '{spec.Path}': role \"{where}{entry.Name}\" must name a token path.");
+        }
+
+        DesignToken? Named(Role role, string path, string where)
+        {
+            var token = tokens.TryGet(path, out var t) ? t
+                : throw new DesignTokenException($"Output '{spec.Path}': role \"{where}{role.Name}\" names '{path}', which is not a token.");
+            return token.Type == role.Type ? token
+                : throw new DesignTokenException($"Output '{spec.Path}': role \"{where}{role.Name}\" needs a {role.Type} token; '{token.Path}' is a {token.Type}.");
         }
 
         var prefix = spec.Text("darkPrefix") ?? "dark";
         var light = new Dictionary<string, DesignToken>(StringComparer.Ordinal);
         var dark = new Dictionary<string, DesignToken>(StringComparer.Ordinal);
-        var hasDark = false;
+        var ownDark = new HashSet<string>(StringComparer.Ordinal);
         foreach (var role in All)
         {
-            var candidates = mapped.TryGetValue(role.Name, out var path) ? [path] : role.Candidates;
-            var found = candidates.Select(p => tokens.TryGet(p, out var t) ? t : null).FirstOrDefault(t => t is not null);
-            if (mapped.ContainsKey(role.Name) && found is null)
+            var lightPath = lightMapped.GetValueOrDefault(role.Name);
+            var path = mapped.GetValueOrDefault(role.Name);
+            string[] candidates = (lightPath ?? path) is { } chosen ? [chosen] : role.Candidates;
+            DesignToken? found;
+            if (lightPath is not null)
             {
-                throw new DesignTokenException($"Output '{spec.Path}': role \"{role.Name}\" names '{path}', which is not a token.");
+                found = Named(role, lightPath, "light.");
             }
-            if (found is null)
+            else if (path is not null)
             {
-                continue;
+                found = Named(role, path, string.Empty);
             }
-            if (found.Type != role.Type)
+            else
             {
-                throw new DesignTokenException($"Output '{spec.Path}': role \"{role.Name}\" needs a {role.Type} token; '{found.Path}' is a {found.Type}.");
+                found = candidates.Select(p => tokens.TryGet(p, out var t) ? t : null).FirstOrDefault(t => t is not null);
+                if (found is not null && found.Type != role.Type)
+                {
+                    throw new DesignTokenException($"Output '{spec.Path}': role \"{role.Name}\" needs a {role.Type} token; '{found.Path}' is a {found.Type}.");
+                }
             }
 
-            light[role.Name] = found;
-            var darkToken = candidates.Select(p => tokens.TryGet($"{prefix}.{p}", out var t) ? t : null).FirstOrDefault(t => t is not null);
-            if (darkToken is not null && darkToken.Type == role.Type)
+            DesignToken? darkToken;
+            if (darkMapped.TryGetValue(role.Name, out var darkPath))
+            {
+                darkToken = Named(role, darkPath, "dark.");
+            }
+            else if (found is null)
+            {
+                darkToken = null;
+            }
+            else
+            {
+                darkToken = candidates.Select(p => tokens.TryGet($"{prefix}.{p}", out var t) ? t : null).FirstOrDefault(t => t is not null);
+                darkToken = darkToken?.Type == role.Type ? darkToken : null;
+            }
+
+            if (found is not null)
+            {
+                light[role.Name] = found;
+            }
+            if (darkToken is not null)
             {
                 dark[role.Name] = darkToken;
-                hasDark = true;
+                ownDark.Add(role.Name);
             }
-            else if (!Neutral.Contains(role.Name))
+            else if (found is not null && !Neutral.Contains(role.Name) && !PerScheme.Contains(role.Name))
             {
                 // Brand and status colors carry over to the dark scheme; light neutrals would make it light again.
                 dark[role.Name] = found;
             }
         }
 
-        if (!light.ContainsKey("primary"))
+        if (!light.TryGetValue("primary", out var lightPrimary))
         {
             throw new DesignTokenException(
                 $"Output '{spec.Path}': {spec.Format} needs a primary color. Name a token color.primary or color.brand, or map one: \"roles\": {{ \"primary\": \"<path>\" }}.");
         }
+        if (!dark.ContainsKey("primary"))
+        {
+            dark["primary"] = lightPrimary;
+        }
 
-        return new ThemeRoles(new Scheme(tokens, light, isDark: false), new Scheme(tokens, dark, isDark: true), hasDark);
+        return new ThemeRoles(new Scheme(tokens, light, isDark: false), new Scheme(tokens, dark, isDark: true), ownDark);
     }
 
     /// <summary>Black or white, whichever reads better on <paramref name="background"/>.</summary>
@@ -169,7 +236,12 @@ internal sealed class ThemeRoles
         private IReadOnlyList<RampShade> BuildPrimaryRamp()
         {
             var token = _roles["primary"];
-            foreach (var basePath in new[] { token.Path, token.AliasOf is { } alias ? alias[..Math.Max(0, alias.LastIndexOf('.'))] : null })
+            // The token's own steps, the ramp it is a step of, or the ramp of the step it aliases.
+            static string? Parent(string path) =>
+                int.TryParse(path[(path.LastIndexOf('.') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var step) && ColorRamp.Steps.Contains(step)
+                    ? path[..Math.Max(0, path.LastIndexOf('.'))]
+                    : null;
+            foreach (var basePath in new[] { token.Path, Parent(token.Path), token.AliasOf is { } alias ? Parent(alias) : null })
             {
                 if (basePath is { Length: > 0 } && ColorRamp.Steps.All(s => _tokens.TryGet($"{basePath}.{s}", out var t) && t.Type == TokenTypes.Color))
                 {

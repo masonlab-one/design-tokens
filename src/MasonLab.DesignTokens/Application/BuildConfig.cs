@@ -22,7 +22,7 @@ internal static class BuildConfig
         new("tailwind3", "Tokens", "Tailwind CSS v3 theme.extend object for tailwind.config", "tailwind.theme.js", ScriptThemeFormats.Tailwind3, []),
         new("typescript", "Tokens", "TypeScript `as const` object", "tokens.ts", TypeScriptFormat.Render, ["name"]),
         new("json", "Tokens", "Resolved DTCG JSON (aliases and ramps written out)", "tokens.resolved.json", PlatformFormats.Json, []),
-        new("csharp", "Tokens", "C# static class of constants", "DesignTokens.cs", CSharpFormat.Render, CSharp),
+        new("csharp", "Tokens", "C# static class of constants", "DesignTokens.cs", CSharpFormat.Render, [.. CSharp, "childNames"]),
         new("xaml", "Tokens", "XAML ResourceDictionary for .NET MAUI, WPF, WinUI or Avalonia", "Tokens.xaml", DotnetThemeFormats.Xaml, ["flavor"]),
         new("dart", "Tokens", "Dart class for Flutter", "design_tokens.dart", DartFormat.Render, ["className", "remPixels"]),
         new("android", "Tokens", "Android colors.xml resources", "colors.xml", PlatformFormats.Android, []),

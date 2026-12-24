@@ -83,11 +83,45 @@ public class FormatTests
     }
 
     [Fact]
+    public void Css_variables_link_across_blocks_with_the_same_selector()
+    {
+        var css = Render("""
+            { "format": "css", "path": "t.css", "useVariables": true, "blocks": [
+              { "selector": "html.app-dark", "include": "surface", "prefix": "p" },
+              { "selector": "html.app-dark", "include": "card", "prefix": "app" },
+              { "selector": ".other", "include": "card", "prefix": "app" } ] }
+            """, """{ "surface": { "$type": "color", "900": { "$value": "#18181b" } }, "card": { "$type": "color", "$value": "{surface.900}" } }""");
+
+        Assert.Contains("html.app-dark {\n  --app-card: var(--p-surface-900);\n}\n", css, StringComparison.Ordinal);
+        Assert.Contains(".other {\n  --app-card: #18181b;\n}\n", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Css_blocks_refuse_an_unknown_option()
     {
         var ex = Assert.Throws<DesignTokenException>(() => Render("""{ "format": "css", "path": "t.css", "blocks": [ { "selector": ":root", "media": "print", "colour": "x" } ] }"""));
 
         Assert.Contains("block '@media print': unknown option \"colour\"", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Csharp_lists_the_child_names_of_a_chosen_group()
+    {
+        var cs = Render("""{ "format": "csharp", "path": "T.cs", "namespace": "App", "include": "clients", "childNames": ["clients"] }""",
+            """{ "clients": { "$type": "color", "acme": { "base": { "$value": "#ff0000" } }, "globex": { "base": { "$value": "#00ff00" } } } }""");
+
+        Assert.Contains(
+            "    public static class Clients\n    {\n        /// <summary>The names of the clients group's children.</summary>\n" +
+            "        public static readonly global::System.Collections.Generic.IReadOnlyList<string> Names = new[] { \"acme\", \"globex\" };\n\n",
+            cs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Csharp_child_names_must_name_a_group()
+    {
+        var ex = Assert.Throws<DesignTokenException>(() => Render("""{ "format": "csharp", "path": "T.cs", "namespace": "App", "include": "radius", "childNames": "colour" }"""));
+
+        Assert.Contains("\"childNames\" names 'colour', which is not a group in this output", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
